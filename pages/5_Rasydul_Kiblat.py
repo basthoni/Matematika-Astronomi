@@ -13,7 +13,7 @@ st.set_page_config(page_title="Rasydul Kiblat Harian", page_icon="🧭", layout=
 st.title("🧭 Perhitungan & Simulasi Rasydul Kiblat Harian")
 st.markdown(
     "Aplikasi trigonometri bola untuk menentukan **jam bayangan kiblat harian** melalui penyelesaian persamaan "
-    "$a\\cos t + b\\sin t = c$, lengkap dengan verifikasi posisi Matahari di atas ufuk ($h > 0^\\circ$) dan visualisasi 3D."
+    "$a\\cos t + b\\sin t = c$, lengkap dengan penurunan dari segitiga bola **P–Z–M** dan visualisasi 3D."
 )
 st.divider()
 
@@ -186,6 +186,7 @@ def kirim_ke_gsheet(payload_dict):
         return False, f"Gagal mengirim ke Google Sheets: {exc}"
 
 def plot_bola_langit_rasydul(L_deg, aq_deg, solusi_list):
+    """Visualisasi 3D Bola Langit dengan segitiga bola P-Z-M lengkap, busur A_Q, dan sudut jam t."""
     fig = go.Figure()
 
     u = np.linspace(0, 2 * np.pi, 40)
@@ -198,7 +199,7 @@ def plot_bola_langit_rasydul(L_deg, aq_deg, solusi_list):
     r_earth = 0.24
     fig.add_surface(x=r_earth * x_sph, y=r_earth * y_sph, z=r_earth * z_sph, opacity=0.75, showscale=False, colorscale="YlGnBu", name="Bumi")
 
-    theta = np.linspace(0, 2 * np.pi, 100)
+    theta = np.linspace(0, 2 * np.pi, 120)
     fig.add_trace(go.Scatter3d(
         x=np.cos(theta), y=np.sin(theta), z=np.zeros_like(theta),
         mode="lines", line=dict(color="lime", width=4), name="Horizon (Hz)"
@@ -210,6 +211,13 @@ def plot_bola_langit_rasydul(L_deg, aq_deg, solusi_list):
         mode="lines", line=dict(color="royalblue", width=3, dash="dash"), name="Ekuator Langit"
     ))
 
+    # Meridian lokal (Utara - Zenith - Selatan - Nadir)
+    fig.add_trace(go.Scatter3d(
+        x=np.cos(theta), y=np.zeros_like(theta), z=np.sin(theta),
+        mode="lines", line=dict(color="rgba(148,163,184,0.45)", width=2, dash="dot"),
+        name="Meridian Pengamat"
+    ))
+
     Z = np.array([0.0, 0.0, 1.0])
     fig.add_trace(go.Scatter3d(
         x=[0], y=[0], z=[1], mode="markers+text",
@@ -217,7 +225,8 @@ def plot_bola_langit_rasydul(L_deg, aq_deg, solusi_list):
     ))
     fig.add_trace(go.Scatter3d(
         x=[1, 0, -1, 0], y=[0, 1, 0, -1], z=[0, 0, 0, 0],
-        mode="text", text=["Utara", "Timur", "Selatan", "Barat"], textposition="bottom center", showlegend=False
+        mode="text", text=["Utara (0°)", "Timur (90°)", "Selatan (180°)", "Barat (270°)"],
+        textposition="bottom center", showlegend=False
     ))
 
     if L_deg >= 0:
@@ -231,7 +240,23 @@ def plot_bola_langit_rasydul(L_deg, aq_deg, solusi_list):
         marker=dict(color="red", size=6), text=[pole_name], textposition="top left", name="Kutub (P)"
     ))
 
-    # Garis vertikal Kiblat di ufuk & busur menuju Zenith
+    # Sisi 1 Segitiga Bola: Busur PZ (90° - |L|)
+    s_pz = slerp(P, Z, 50)
+    fig.add_trace(go.Scatter3d(
+        x=s_pz[:, 0], y=s_pz[:, 1], z=s_pz[:, 2],
+        mode="lines", line=dict(color="hotpink", width=5),
+        name="Sisi PZ (90° - L)"
+    ))
+
+    # Busur Azimut Kiblat A_Q di Horizon dari Utara searah jarum jam
+    az_arc = np.linspace(0.0, math.radians(aq_deg), 80)
+    fig.add_trace(go.Scatter3d(
+        x=1.015 * np.cos(az_arc), y=1.015 * np.sin(az_arc), z=np.zeros_like(az_arc),
+        mode="lines", line=dict(color="#fde047", width=5),
+        name=f"Busur Azimut A_Q ({aq_deg:.1f}°)"
+    ))
+
+    # Lingkaran Vertikal Kiblat di ufuk & busur melewati Zenith (Z)
     aq_rad = math.radians(aq_deg)
     H_q = np.array([math.cos(aq_rad), math.sin(aq_rad), 0.0])
     H_opp = np.array([-math.cos(aq_rad), -math.sin(aq_rad), 0.0])
@@ -240,31 +265,59 @@ def plot_bola_langit_rasydul(L_deg, aq_deg, solusi_list):
     arc_full = np.vstack([arc_q, arc_q2])
     fig.add_trace(go.Scatter3d(
         x=arc_full[:, 0], y=arc_full[:, 1], z=arc_full[:, 2],
-        mode="lines", line=dict(color="gold", width=4, dash="longdash"),
-        name=f"Lingkaran Vertikal Kiblat ({aq_deg:.1f}°)"
+        mode="lines", line=dict(color="gold", width=3.5, dash="longdash"),
+        name="Lingkaran Vertikal Kiblat"
     ))
     fig.add_trace(go.Scatter3d(
         x=[H_q[0]], y=[H_q[1]], z=[0.0], mode="markers+text",
         marker=dict(color="gold", size=6), text=["Arah Kiblat"], textposition="top center", showlegend=False
     ))
 
+    # Plot posisi Matahari M serta melengkapi segitiga bola P-Z-M (sisi PM & sisi ZM)
     warna_sol = ["#38bdf8", "#fb923c"]
-    for idx, sol in enumerate(solusi_list):
+    solusi_terurut = sorted(solusi_list, key=lambda x: not x["teramati"])
+    for idx, sol in enumerate(solusi_terurut):
         alt_rad = math.radians(sol["h_deg"])
         A_rad = math.radians(sol["A_matahari"])
         M = np.array([math.cos(alt_rad) * math.cos(A_rad), math.cos(alt_rad) * math.sin(A_rad), math.sin(alt_rad)])
         status_tag = "Siang" if sol["teramati"] else "Malam"
         label_m = f"{sol['jam_str']} ({status_tag}, h={sol['h_deg']:.1f}°)"
+        warna = "#fb923c" if sol["teramati"] else "#38bdf8"
+
         fig.add_trace(go.Scatter3d(
             x=[M[0]], y=[M[1]], z=[M[2]], mode="markers+text",
-            marker=dict(color=warna_sol[idx % 2], size=7),
+            marker=dict(color=warna, size=8 if sol["teramati"] else 6),
             text=[label_m], textposition="middle left", name=label_m
         ))
-        s_pm = slerp(P, M)
+
+        # Sisi 2 Segitiga Bola: Busur PM (90° - d)
+        s_pm = slerp(P, M, 50)
         fig.add_trace(go.Scatter3d(
             x=s_pm[:, 0], y=s_pm[:, 1], z=s_pm[:, 2],
-            mode="lines", line=dict(color=warna_sol[idx % 2], width=3, dash="dot"), showlegend=False
+            mode="lines", line=dict(color=warna, width=4 if sol["teramati"] else 2.5, dash="dot"),
+            name="Sisi PM (90° - d)" if idx == 0 else None,
+            showlegend=(idx == 0)
         ))
+
+        # Sisi 3 Segitiga Bola: Busur ZM (z = 90° - h) pada bidang vertikal Kiblat
+        s_zm = slerp(Z, M, 50) * 1.008
+        fig.add_trace(go.Scatter3d(
+            x=s_zm[:, 0], y=s_zm[:, 1], z=s_zm[:, 2],
+            mode="lines", line=dict(color=warna, width=4.5 if sol["teramati"] else 2.5),
+            name="Sisi ZM (90° - h)" if idx == 0 else None,
+            showlegend=(idx == 0)
+        ))
+
+        # Busur kecil sudut jam t di sekitar Kutub P untuk solusi siang
+        if sol["teramati"]:
+            p_z_arc = slerp(P, Z, 30)
+            p_m_arc = slerp(P, M, 30)
+            busur_t = slerp(p_z_arc[6], p_m_arc[6], 25)
+            fig.add_trace(go.Scatter3d(
+                x=busur_t[:, 0], y=busur_t[:, 1], z=busur_t[:, 2],
+                mode="lines", line=dict(color="#f43f5e", width=4),
+                name=f"Sudut Jam t ({sol['t_deg']:+.1f}°)"
+            ))
 
     fig.update_layout(
         scene=dict(
@@ -272,7 +325,7 @@ def plot_bola_langit_rasydul(L_deg, aq_deg, solusi_list):
             camera=dict(eye=dict(x=1.55, y=-1.55, z=1.15))
         ),
         margin=dict(l=0, r=0, b=0, t=0),
-        height=440
+        height=470
     )
     return fig
 
@@ -280,18 +333,15 @@ def plot_kompas_bayangan_2d(aq_deg, solusi_aktif):
     """Diagram 2D tampak atas (bidang datar) arah Kiblat vs arah sinar Matahari dan bayangan tongkat."""
     fig = go.Figure()
 
-    # Lingkaran kompas
     ang = np.linspace(0, 2 * np.pi, 200)
     fig.add_trace(go.Scatter(
         x=np.sin(ang), y=np.cos(ang),
         mode="lines", line=dict(color="#64748b", width=2), showlegend=False
     ))
 
-    # Label mata angin (x = Timur, y = Utara)
     for txt, x_pos, y_pos in [("U (0°)", 0, 1.13), ("T (90°)", 1.16, 0), ("S (180°)", 0, -1.14), ("B (270°)", -1.16, 0)]:
         fig.add_annotation(x=x_pos, y=y_pos, text=txt, showarrow=False, font=dict(color="#cbd5e1", size=12))
 
-    # Garis acuan Kiblat (emas)
     aq_rad = math.radians(aq_deg)
     fig.add_trace(go.Scatter(
         x=[0, math.sin(aq_rad)], y=[0, math.cos(aq_rad)],
@@ -301,13 +351,11 @@ def plot_kompas_bayangan_2d(aq_deg, solusi_aktif):
     ))
 
     if solusi_aktif is not None:
-        # Panjang bayangan proporsional dengan cot(h), dibatasi agar tetap rapi di diagram
         h_rad = math.radians(max(solusi_aktif["h_deg"], 5.0))
         panjang_bay = min(0.95, max(0.30, 0.55 / math.tan(h_rad)))
         ab_rad = math.radians(solusi_aktif["A_bayangan"])
         am_rad = math.radians(solusi_aktif["A_matahari"])
 
-        # Bayangan tongkat di tanah (merah/oranye tebal)
         fig.add_trace(go.Scatter(
             x=[0, panjang_bay * math.sin(ab_rad)],
             y=[0, panjang_bay * math.cos(ab_rad)],
@@ -316,7 +364,6 @@ def plot_kompas_bayangan_2d(aq_deg, solusi_aktif):
             name=f"Bayangan Gnomon ({solusi_aktif['A_bayangan']:.2f}°)"
         ))
 
-        # Arah datang sinar matahari (putus-putus biru)
         fig.add_trace(go.Scatter(
             x=[0, 0.85 * math.sin(am_rad)],
             y=[0, 0.85 * math.cos(am_rad)],
@@ -325,7 +372,6 @@ def plot_kompas_bayangan_2d(aq_deg, solusi_aktif):
             name=f"Arah Matahari ({solusi_aktif['A_matahari']:.2f}°)"
         ))
 
-    # Titik pusat gnomon
     fig.add_trace(go.Scatter(
         x=[0], y=[0], mode="markers",
         marker=dict(size=10, color="#f8fafc", line=dict(color="#0f172a", width=2)),
@@ -335,7 +381,7 @@ def plot_kompas_bayangan_2d(aq_deg, solusi_aktif):
     fig.update_layout(
         xaxis=dict(range=[-1.35, 1.35], visible=False, scaleanchor="y", scaleratio=1),
         yaxis=dict(range=[-1.30, 1.30], visible=False),
-        height=420,
+        height=440,
         margin=dict(l=10, r=10, t=10, b=90),
         legend=dict(orientation="h", yanchor="top", y=-0.05, xanchor="center", x=0.5, font=dict(size=11))
     )
@@ -413,6 +459,34 @@ tab_rumus, tab_visual, tab_istiwa, tab_eksperimen = st.tabs([
 with tab_rumus:
     st.header("Penurunan Rumus Rasydul Kiblat Harian (Segitiga Bola P–Z–M)")
 
+    with st.expander("📖 Asal-Usul Matematis dari Segitiga Bola P–Z–M pada Bola Langit", expanded=True):
+        st.markdown(
+            "**1. Unsur Segitiga Bola P–Z–M:**\n"
+            "- **Titik sudut:** $P$ (Kutub Langit Utara/NCP), $Z$ (*Zenith* pengamat), dan $M$ (pusat Matahari).\n"
+            "- **Tiga sisi busur:** $PZ = 90^\\circ - L$ (komplemen lintang), $PM = 90^\\circ - d$ (komplemen deklinasi), dan $ZM = z = 90^\\circ - h$ (jarak *zenith*).\n"
+            "- **Sudut di Kutub ($\\angle ZPM = t$):** Sudut jam Matahari ($t < 0$ di timur/pagi, $t > 0$ di barat/sore).\n"
+            "- **Sudut di *Zenith* ($\\angle PZM$):** $A_\\odot$ saat di timur ($t < 0$) atau $360^\\circ - A_\\odot$ saat di barat ($t > 0$), dengan $A_\\odot$ diukur dari Utara searah jarum jam."
+        )
+
+        st.markdown("**2. Asal-Usul Persamaan 1 (Aturan Kosinus Sisi terhadap $PM$ dan $ZM$):**")
+        st.latex(r"""
+        \begin{aligned}
+        \cos(PM) &= \cos(PZ)\cos(ZM) + \sin(PZ)\sin(ZM)\cos(\angle PZM) \\
+        \sin d &= \sin L \sin h + \cos L \cos h \cos A_\odot \\
+        \cos L \cos h \cos A_\odot &= \sin d - \sin L(\sin L \sin d + \cos L \cos d \cos t) \\
+        \cos L \cos h \cos A_\odot &= \sin d \cos^2 L - \sin L \cos L \cos d \cos t \\
+        \cos h \cos A_\odot &= \cos L \sin d - \sin L \cos d \cos t
+        \end{aligned}
+        """)
+
+        st.markdown("**3. Asal-Usul Persamaan 2 (Aturan Sinus Segitiga Bola P–Z–M):**")
+        st.latex(r"""
+        \begin{aligned}
+        \frac{\sin(ZM)}{\sin(\angle ZPM)} &= \frac{\sin(PM)}{\sin(\angle PZM)} \implies \frac{\cos h}{-\sin t} = \frac{\cos d}{\sin A_\odot} \\
+        \cos h \sin A_\odot &= -\cos d \sin t
+        \end{aligned}
+        """)
+
     st.markdown("**Langkah 1: Menentukan Azimut Kiblat ($A_Q$) dari Utara Searah Jarum Jam**")
     st.latex(r"\tan A_Q = \frac{\sin(B_K - B)}{\cos L \tan L_K - \sin L \cos(B_K - B)}")
     st.latex(
@@ -421,15 +495,14 @@ with tab_rumus:
 
     st.markdown("**Langkah 2: Membentuk Persamaan $a\\cos t + b\\sin t = c$ pada Bola Langit**")
     st.markdown(
-        "Pada segitiga bola $P\text{–}Z\text{–}M$, hubungan antara sudut jam $t$, deklinasi $d$, lintang $L$, dan azimut Matahari $A_\\odot$ memenuhi:"
+        "Dengan mensubstitusikan syarat lintas vertikal Kiblat $A_\\odot = A_Q$ (atau $A_Q \\pm 180^\\circ$) ke dalam dua persamaan bola langit di atas lalu mengeliminasi $\\cos h$ dan $\\cos d$:"
     )
     st.latex(r"""
     \begin{aligned}
-    \cos h \cos A_\odot &= \cos L \sin d - \sin L \cos d \cos t \\
-    \cos h \sin A_\odot &= -\cos d \sin t
+    (\cos L \sin d - \sin L \cos d \cos t)\sin A_Q &= (-\cos d \sin t)\cos A_Q \\
+    (\cos L \tan d - \sin L \cos t)\sin A_Q &= -\sin t \cos A_Q
     \end{aligned}
     """)
-    st.markdown("Dengan mensubstitusikan syarat $A_\\odot = A_Q$ (atau $A_Q \\pm 180^\\circ$) dan mengeliminasi $\\cos h$ serta $\\cos d$:")
     st.latex(r"\underbrace{(\sin L \sin A_Q)}_{a}\cos t + \underbrace{(-\cos A_Q)}_{b}\sin t = \underbrace{\cos L \tan d \sin A_Q}_{c}")
 
     st.latex(
@@ -441,6 +514,7 @@ with tab_rumus:
     )
 
     st.markdown("**Langkah 3: Penyelesaian dengan Metode Sudut Bantu ($u$)**")
+    st.markdown("Mengubah $a = R\\cos u$ dan $b = R\\sin u$ sehingga $a\\cos t + b\\sin t = R\\cos(t - u) = c$:")
     st.latex(r"""
     \begin{aligned}
     R &= \sqrt{a^2 + b^2}, \qquad u = \operatorname{atan2}(b, a) \\
@@ -453,7 +527,8 @@ with tab_rumus:
             r"\begin{aligned}"
             + rf"R &= \sqrt{{({hasil_rk['a']:+.6f})^2 + ({hasil_rk['b']:+.6f})^2}} = {hasil_rk['R']:.6f} \\"
             + rf"u &= \operatorname{{atan2}}({hasil_rk['b']:+.6f},\; {hasil_rk['a']:+.6f}) = {hasil_rk['u_deg']:.4f}^\circ \\"
-            + rf"\cos(t - u) &= \frac{{{hasil_rk['c']:+.6f}}}{{{hasil_rk['R']:.6f}}} = {hasil_rk['rasio']:+.6f} \implies \Delta = \arccos({hasil_rk['rasio']:+.6f}) = {hasil_rk['delta_deg']:.4f}^\circ"
+            + rf"\cos(t - u) &= \frac{{{hasil_rk['c']:+.6f}}}{{{hasil_rk['R']:.6f}}} = {hasil_rk['rasio']:+.6f} \\"
+            + rf"\Delta &= \arccos({hasil_rk['rasio']:+.6f}) = {hasil_rk['delta_deg']:.4f}^\circ"
             + r"\end{aligned}"
         )
 
@@ -496,8 +571,8 @@ with tab_visual:
     with col_v1:
         st.plotly_chart(plot_bola_langit_rasydul(L_deg, aq_deg, hasil_rk["solusi"]), use_container_width=True)
         st.caption(
-            "Lingkaran vertikal emas menunjukkan bidang vertikal Kiblat yang melewati Zenith (Z). "
-            "Titik biru/oranye menunjukkan posisi Matahari pada kedua akar persamaan."
+            "Segitiga bola P–Z–M pada bola langit: Sisi PZ (merah muda) di meridian, Sisi PM (putus-putus) dari Kutub ke Matahari, "
+            "dan Sisi ZM (tebal) berimpit dengan Lingkaran Vertikal Kiblat (emas) pada azimut A_Q."
         )
 
     with col_v2:
@@ -552,7 +627,6 @@ with tab_istiwa:
     ])
     st.table(df_banding)
 
-    # Simulasi cepat Istiwa A'zam untuk lokasi pengamat
     tgl_istiwa_1 = datetime.date(tgl_pilih.year if mode_solar == "Otomatis dari Tanggal" else 2026, 5, 28)
     tgl_istiwa_2 = datetime.date(tgl_pilih.year if mode_solar == "Otomatis dari Tanggal" else 2026, 7, 16)
     st.subheader(f"Simulasi Istiwa A'zam untuk Koordinat ({L_deg:.2f}°, {B_deg:.2f}° BT)")
