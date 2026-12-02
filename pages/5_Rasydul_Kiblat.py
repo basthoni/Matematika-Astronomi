@@ -671,7 +671,11 @@ with tab_rumus:
     st.latex(rf"\cos(t - u) = \frac{{{hasil_rk['c']:+.6f}}}{{{hasil_rk['R']:.6f}}} = \mathbf{{{hasil_rk['rasio']:+.6f}}}")
 
     if abs(hasil_rk["rasio"]) <= 1.0:
-        st.markdown(f"- **Syarat Eksistensi Solusi:** Karena $|c/R| = {abs(hasil_rk['rasio']):.6f} \\le 1$, persamaan memiliki solusi riil.")
+        st.markdown(
+            f"- **Uji Nilai Kosinus ($-1 \\le c/R \\le +1$):** Karena nilai $\\cos$ maksimal $+1$ dan minimal $-1$, "
+            f"hasil bagi $c/R = {hasil_rk['rasio']:+.6f}$ berada di antara $-1$ sampai $+1$ sehingga bisa dihitung "
+            f"dengan tombol $\\arccos$ di kalkulator (tidak *Math ERROR*)."
+        )
         st.latex(rf"\Delta = \arccos({hasil_rk['rasio']:+.6f}) = \mathbf{{{hasil_rk['delta_deg']:.4f}^\circ}}")
         st.latex(format_baris_t("t_1", hasil_rk["u_deg"], "+", hasil_rk["delta_deg"], hasil_rk["t1_raw"], hasil_rk["t1_norm"]))
         st.latex(format_baris_t("t_2", hasil_rk["u_deg"], "-", hasil_rk["delta_deg"], hasil_rk["t2_raw"], hasil_rk["t2_norm"]))
@@ -744,7 +748,9 @@ with tab_rumus:
             st.warning("Pada lintang dan deklinasi ini, kedua akar matematis terjadi saat Matahari berada di bawah horizon ($h \\le 0^\\circ$).")
     else:
         st.error(
-            f"Nilai $|c / R| = {abs(hasil_rk['rasio']):.6f} > 1$, sehingga persamaan tidak memiliki solusi riil pada tanggal dan lintang tersebut."
+            f"**Uji Nilai Kosinus ($-1 \\le c/R \\le +1$):** Hasil bagi $c/R = {hasil_rk['rasio']:+.6f}$ berada di luar rentang $-1$ sampai $+1$ "
+            f"(jika dihitung dengan tombol $\\arccos$ akan muncul *Math ERROR*). Secara fisik di langit, pada tanggal dan lintang tersebut "
+            f"lintasan harian Matahari tidak pernah memotong lingkaran vertikal Kiblat."
         )
 
 # ------------------------------------------
