@@ -205,7 +205,7 @@ with tab1:
             "- Sisi $PZ = 90^\\circ - L$ (co-lintang pengamat).\n"
             "- Sisi $PM = 90^\\circ - d$ (co-deklinasi bintang).\n"
             "- Sisi $ZM = z$ (jarak *zenith* bintang).\n"
-            "- Sudut di kutub $P$ ($\angle ZPM$) adalah Sudut Jam (**$t$**)."
+            "- Sudut di kutub $P$ ($\\angle ZPM$) adalah Sudut Jam (**$t$**)."
         )
 
         st.divider()
@@ -260,6 +260,7 @@ with tab2:
 
     cos_c = (sin_Lz * sin_Lk) + (cos_Lz * cos_Lk * cos_dB)
     c_deg = math.degrees(math.acos(cos_c))
+    sin_c = math.sin(math.radians(c_deg))
     jarak_km = c_deg * 111.11
 
     sin_dB = math.sin(delta_B_rad)
@@ -269,6 +270,11 @@ with tab2:
     tan_Q = pembilang / penyebut
     Q_deg = abs(math.degrees(math.atan(tan_Q)))
     UTS = 360.0 - Q_deg
+
+    # Perhitungan pembanding dengan Aturan Sinus
+    sin_Q = (cos_Lk * sin_dB) / sin_c
+    Q_sin_deg = math.degrees(math.asin(np.clip(sin_Q, -1.0, 1.0)))
+    UTS_sin = 360.0 - Q_sin_deg
 
     col2a, col2b = st.columns([1.15, 1])
     with col2a:
@@ -313,11 +319,11 @@ with tab2:
             "- Sisi $PZ = 90^\\circ - L_Z$ (co-lintang Masjid).\n"
             "- Sisi $PK = 90^\\circ - L_K$ (co-lintang Makkah).\n"
             "- Sisi $ZK = c$ (jarak sudut lingkaran besar antara Masjid dan Ka'bah).\n"
-            "- Sudut di kutub $P$ adalah Selisih Bujur ($\\Delta B = B_Z - B_K$)."
+            "- Sudut di kutub $P$ adalah Selisih Bujur ($\\Delta B = B_Z - B_K$), dan sudut di Masjid $Z$ adalah sudut Kiblat (**$Q$**)."
         )
 
         st.divider()
-        st.markdown("**2. Penurunan Rumus Jarak Sudut ($c$):**")
+        st.markdown("**2. Penurunan Rumus Jarak Sudut ($c$) — Aturan Kosinus Sisi:**")
         st.markdown("Gunakan Aturan Kosinus Sisi pada segitiga bola $PZK$:")
         st.latex(r"\cos(c) = \cos(PZ)\cos(PK) + \sin(PZ)\sin(PK)\cos(\Delta B)")
         st.markdown("Karena $\\cos(90^\\circ - L) = \\sin(L)$ dan $\\sin(90^\\circ - L) = \\cos(L)$, persamaannya menjadi:")
@@ -325,19 +331,49 @@ with tab2:
         st.markdown("Setelah sudut $c$ (dalam derajat) ditemukan, jarak permukaan Bumi dihitung dengan mengalikan $1^\\circ \\approx 111,11\\text{ km}$.")
 
         st.divider()
-        st.markdown("**3. Penurunan Rumus Azimut Kiblat ($Q$):**")
-        st.markdown("Gunakan rumus kotangen / aturan empat bagian berurutan pada segitiga bola $PZK$:")
-        st.latex(r"\cot(PK)\sin(PZ) = \cos(PZ)\cos(\Delta B) + \sin(\Delta B)\cot(Q)")
-        st.markdown("Substitusikan $PZ = 90^\\circ - L_Z$ dan $PK = 90^\\circ - L_K$, lalu isolasi $\\tan(Q)$:")
+        st.markdown("**3. Asal-Usul Rumus Azimut Kiblat ($\tan Q$) dari Aturan Kosinus & Aturan Sinus:**")
+        st.markdown("Rumus $\\tan(Q)$ bukan rumus hafalan terpisah, melainkan gabungan **Aturan Kosinus Sisi** dan **Aturan Sinus** pada segitiga bola $PZK$:")
+
+        st.markdown("*Tahap 3a — Terapkan Aturan Kosinus terhadap sisi $PK = 90^\\circ - L_K$:*")
+        st.latex(r"\cos(PK) = \cos(PZ)\cos(c) + \sin(PZ)\sin(c)\cos(Q)")
+        st.latex(r"\sin(L_K) = \sin(L_Z)\cos(c) + \cos(L_Z)\sin(c)\cos(Q)")
+        st.latex(r"\cos(L_Z)\sin(c)\cos(Q) = \sin(L_K) - \sin(L_Z)\cos(c)")
+
+        st.markdown("*Tahap 3b — Substitusikan $\\cos(c)$ dari Langkah 2 lalu sederhanakan dengan identitas $1 - \\sin^2 L_Z = \\cos^2 L_Z$:*")
+        st.latex(r"\cos(L_Z)\sin(c)\cos(Q) = \sin(L_K) - \sin(L_Z)\bigl[\sin(L_Z)\sin(L_K) + \cos(L_Z)\cos(L_K)\cos(\Delta B)\bigr]")
+        st.latex(r"\cos(L_Z)\sin(c)\cos(Q) = \sin(L_K)\cos^2(L_Z) - \sin(L_Z)\cos(L_Z)\cos(L_K)\cos(\Delta B)")
+        st.markdown("Bagi kedua ruas dengan $\\cos(L_Z)$, diperoleh **Persamaan (A)**:")
+        st.latex(r"\sin(c)\cos(Q) = \cos(L_Z)\sin(L_K) - \sin(L_Z)\cos(L_K)\cos(\Delta B)")
+
+        st.markdown("*Tahap 3c — Gunakan Aturan Sinus pada segitiga $PZK$ untuk memperoleh **Persamaan (B)**:*")
+        st.latex(r"\frac{\sin(Q)}{\sin(PK)} = \frac{\sin(\Delta B)}{\sin(c)} \implies \sin(c)\sin(Q) = \cos(L_K)\sin(\Delta B)")
+
+        st.markdown("*Tahap 3d — Bagi Persamaan (B) dengan Persamaan (A) untuk membentuk $\\tan(Q)$:*")
+        st.latex(r"\tan(Q) = \frac{\sin(c)\sin(Q)}{\sin(c)\cos(Q)} = \frac{\cos(L_K)\sin(\Delta B)}{\cos(L_Z)\sin(L_K) - \sin(L_Z)\cos(L_K)\cos(\Delta B)}")
+        st.markdown("Bagi pembilang dan penyebut dengan $\\cos(L_K)$ (karena $\\sin L_K / \\cos L_K = \\tan L_K$), sehingga lahir rumus baku:")
         st.latex(r"\tan(Q) = \frac{\sin(\Delta B)}{\cos(L_Z)\tan(L_K) - \sin(L_Z)\cos(\Delta B)}")
         st.markdown("Karena Masjid berada di sebelah timur Makkah ($B_Z > B_K$), arah Kiblat berada di kuadran Barat Laut sehingga Azimut Utara Sejati adalah:")
         st.latex(r"\text{UTS} = 360^\circ - Q")
 
         st.divider()
-        st.markdown("**4. Catatan Evaluasi UTS (Hal yang Sering Keliru):**")
+        st.markdown("**4. Alternatif Perhitungan dengan Aturan Sinus ($\sin Q$) & Pembuktian Angka:**")
         st.markdown(
-            "- **Lupa mengonversi sudut $c$ ke kilometer:** Nilai $\\arccos(\\dots)$ masih berupa sudut pusat Bumi (derajat), harus dikalikan $111,11\\text{ km}$ untuk mendapatkan jarak.\n"
-            "- **Tanda lintang selatan $L_Z = -7,25^\\circ$:** Pada penyebut $-\\sin(L_Z)\\cos(\\Delta B)$, tanda minus bertemu nilai negatif $L_Z$ sehingga menjadi penjumlahan positif."
+            "Jika jarak sudut $c$ sudah dihitung lebih dulu pada Bagian A, kita juga dapat langsung menggunakan **Persamaan (B)** (Aturan Sinus):"
+        )
+        st.latex(r"\sin(Q) = \frac{\cos(L_K)\sin(\Delta B)}{\sin(c)}")
+        st.markdown(f"Dengan memasukkan data presensi **[ X ] = {x}** ($c = {c_deg:.5f}^\\circ$, sehingga $\\sin c = {sin_c:.5f}$):")
+        st.latex(rf"\sin(Q) = \frac{{{cos_Lk:.5f} \times {sin_dB:+.5f}}}{{{sin_c:.5f}}} = {sin_Q:+.5f}")
+        st.latex(rf"Q = \arcsin({abs(sin_Q):.5f}) = \mathbf{{{Q_sin_deg:.5f}^\circ}} \implies \text{{UTS}} = \mathbf{{{UTS_sin:.5f}^\circ}}")
+        st.markdown(
+            "Hasilnya **persis sama** (`293.75772°` untuk `[ X ] = 5`) dengan rumus $\\tan(Q)$."
+        )
+
+        st.divider()
+        st.markdown("**5. Mengapa Ilmu Falak Tetap Memilih Rumus $\\tan(Q)$? (Catatan Evaluasi UTS):**")
+        st.markdown(
+            "- **Aturan Sinus rawan ambigu kuadran ($\sin Q = \sin(180^\circ - Q)$):** Di Indonesia ($L_Z < L_K$), sudut Kiblat dari Utara selalu lancip ($Q < 90^\\circ$) sehingga tombol $\\arcsin$ memberi hasil benar. Namun untuk kota di sebelah utara Makkah ($L_Z > 21,42^\\circ$ LU, misal Cairo, Istanbul, atau London), Kiblat condong ke Selatan–Barat ($Q > 90^\\circ$) sehingga $\\arcsin$ keliru menghasilkan sudut lancip komplemennya, sedangkan rumus $\\tan(Q)$ otomatis bertanda negatif sebagai penanda kuadran Selatan.\n"
+            "- **Bebas dari galat pembulatan antara:** Rumus $\\tan(Q)$ langsung memakai koordinat dasar ($L_Z, L_K, \\Delta B$) tanpa bergantung pada ketelitian pembulatan sudut jarak $c$.\n"
+            "- **Kesalahan umum UTS lainnya:** Lupa mengalikan sudut $c$ (derajat) dengan $111,11\\text{ km}$ saat menghitung jarak, serta keliru mengalikan tanda minus pada $-\\sin(L_Z)\\cos(\\Delta B)$ saat $L_Z$ bernilai negatif (LS)."
         )
 
     st.divider()
