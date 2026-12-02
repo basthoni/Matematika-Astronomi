@@ -12,8 +12,8 @@ st.set_page_config(page_title="Rasydul Kiblat Harian", page_icon="🧭", layout=
 
 st.title("🧭 Perhitungan & Simulasi Rasydul Kiblat Harian")
 st.markdown(
-    "Aplikasi trigonometri bola untuk menentukan **jam bayangan kiblat harian** melalui penyelesaian persamaan "
-    "$a\\cos t + b\\sin t = c$, lengkap dengan penurunan dari segitiga bola **P–Z–M** dan visualisasi 3D."
+    "Aplikasi trigonometri bola untuk menentukan **jam bayangan kiblat harian** melalui penyambungan langsung "
+    "dari rumus **Azimut Kiblat (P–Z–K)** dan **Segitiga Bola Langit (P–Z–M)**."
 )
 st.divider()
 
@@ -85,34 +85,56 @@ def format_durasi_t(t_deg):
     d = total_detik % 60
     return f"{tanda}{j:02d}j {m:02d}m {d:02d}d"
 
+def format_durasi_jam(jam_val):
+    tanda = "-" if jam_val < 0 else "+"
+    total_detik = int(round(abs(jam_val) * 3600))
+    j = total_detik // 3600
+    m = (total_detik % 3600) // 60
+    d = total_detik % 60
+    return f"{tanda}{j:02d}j {m:02d}m {d:02d}d"
+
+def deskripsi_kuadran(x_val, y_val):
+    if x_val > 0 and y_val >= 0:
+        return "Kuadran I (a > 0, b ≥ 0 → sudut 0° s.d. +90°)"
+    elif x_val <= 0 and y_val > 0:
+        return "Kuadran II (a ≤ 0, b > 0 → sudut +90° s.d. +180°)"
+    elif x_val < 0 and y_val <= 0:
+        return "Kuadran III (a < 0, b ≤ 0 → sudut -180° s.d. -90°)"
+    else:
+        return "Kuadran IV (a ≥ 0, b < 0 → sudut -90° s.d. 0°)"
+
 def hitung_azimut_kiblat(L_deg, B_deg):
     """Menghitung Azimut Kiblat dari Utara searah jarum jam (0° - 360°)."""
     L_rad = math.radians(L_deg)
     LK_rad = math.radians(L_KABAH)
-    dB_rad = math.radians(B_KABAH - B_deg)
+    dB_deg = B_KABAH - B_deg
+    dB_rad = math.radians(dB_deg)
 
     y = math.sin(dB_rad)
-    x = math.cos(L_rad) * math.tan(LK_rad) - math.sin(L_rad) * math.cos(dB_rad)
+    suku_1 = math.cos(L_rad) * math.tan(LK_rad)
+    suku_2 = math.sin(L_rad) * math.cos(dB_rad)
+    x = suku_1 - suku_2
     aq_deg = math.degrees(math.atan2(y, x)) % 360.0
-    return aq_deg, y, x
+    return aq_deg, y, x, dB_deg, suku_1, suku_2
 
 def posisi_matahari_dari_t(L_deg, d_deg, t_deg):
-    """Menghitung tinggi (h) dan azimut (A dari Utara searah jarum jam) dari sudut jam t."""
+    """Menghitung tinggi (h), azimut (A), serta komponen pembilang/penyebut dari sudut jam t."""
     L_rad = math.radians(L_deg)
     d_rad = math.radians(d_deg)
     t_rad = math.radians(t_deg)
 
-    sin_h = math.sin(L_rad) * math.sin(d_rad) + math.cos(L_rad) * math.cos(d_rad) * math.cos(t_rad)
-    sin_h = max(-1.0, min(1.0, sin_h))
+    suku_h1 = math.sin(L_rad) * math.sin(d_rad)
+    suku_h2 = math.cos(L_rad) * math.cos(d_rad) * math.cos(t_rad)
+    sin_h = max(-1.0, min(1.0, suku_h1 + suku_h2))
     h_deg = math.degrees(math.asin(sin_h))
 
     y = -math.cos(d_rad) * math.sin(t_rad)
     x = math.cos(L_rad) * math.sin(d_rad) - math.sin(L_rad) * math.cos(d_rad) * math.cos(t_rad)
     A_deg = math.degrees(math.atan2(y, x)) % 360.0
-    return h_deg, A_deg
+    return h_deg, A_deg, sin_h, suku_h1, suku_h2, y, x
 
 def hitung_rasydul_kiblat(L_deg, d_deg, aq_deg, meridian_pass_jam):
-    """Menyelesaikan a cos(t) + b sin(t) = c untuk rasydul kiblat harian."""
+    """Menyelesaikan a cos(t) + b sin(t) = c untuk rasydul kiblat harian secara rinci."""
     L_rad = math.radians(L_deg)
     d_rad = math.radians(d_deg)
     aq_rad = math.radians(aq_deg)
@@ -133,13 +155,19 @@ def hitung_rasydul_kiblat(L_deg, d_deg, aq_deg, meridian_pass_jam):
 
     if abs(rasio) <= 1.0:
         delta_deg = math.degrees(math.acos(rasio))
-        t1 = norm_t_deg(u_deg + delta_deg)
-        t2 = norm_t_deg(u_deg - delta_deg)
+        t1_raw = u_deg + delta_deg
+        t2_raw = u_deg - delta_deg
+        t1 = norm_t_deg(t1_raw)
+        t2 = norm_t_deg(t2_raw)
         hasil["delta_deg"] = delta_deg
+        hasil["t1_raw"] = t1_raw
+        hasil["t2_raw"] = t2_raw
+        hasil["t1_norm"] = t1
+        hasil["t2_norm"] = t2
 
-        kandidat = [t1] if abs(norm_t_deg(t1 - t2)) < 1e-6 else [t1, t2]
-        for idx, t_val in enumerate(kandidat, start=1):
-            h_val, A_val = posisi_matahari_dari_t(L_deg, d_deg, t_val)
+        kandidat = [(1, t1_raw, t1)] if abs(norm_t_deg(t1 - t2)) < 1e-6 else [(1, t1_raw, t1), (2, t2_raw, t2)]
+        for idx, t_raw, t_val in kandidat:
+            h_val, A_val, sin_h_val, sh1, sh2, y_az, x_az = posisi_matahari_dari_t(L_deg, d_deg, t_val)
             A_bayangan = (A_val + 180.0) % 360.0
             selisih_aq = abs(((A_val - aq_deg + 180.0) % 360.0) - 180.0)
             if selisih_aq < 1.0:
@@ -151,13 +179,19 @@ def hitung_rasydul_kiblat(L_deg, d_deg, aq_deg, meridian_pass_jam):
 
             jam_lokal = meridian_pass_jam + (t_val / 15.0)
             hasil["solusi"].append({
-                "akar": f"Solusi {idx}",
+                "akar": f"Kandidat {idx}",
+                "t_raw": t_raw,
                 "t_deg": t_val,
                 "jam_desimal": jam_lokal,
                 "jam_str": format_jam(jam_lokal),
+                "sin_h": sin_h_val,
+                "suku_h1": sh1,
+                "suku_h2": sh2,
                 "h_deg": h_val,
                 "A_matahari": A_val,
                 "A_bayangan": A_bayangan,
+                "y_az": y_az,
+                "x_az": x_az,
                 "relasi": relasi,
                 "tipe": tipe,
                 "teramati": h_val > 0.0
@@ -211,7 +245,6 @@ def plot_bola_langit_rasydul(L_deg, aq_deg, solusi_list):
         mode="lines", line=dict(color="royalblue", width=3, dash="dash"), name="Ekuator Langit"
     ))
 
-    # Meridian lokal (Utara - Zenith - Selatan - Nadir)
     fig.add_trace(go.Scatter3d(
         x=np.cos(theta), y=np.zeros_like(theta), z=np.sin(theta),
         mode="lines", line=dict(color="rgba(148,163,184,0.45)", width=2, dash="dot"),
@@ -240,7 +273,6 @@ def plot_bola_langit_rasydul(L_deg, aq_deg, solusi_list):
         marker=dict(color="red", size=6), text=[pole_name], textposition="top left", name="Kutub (P)"
     ))
 
-    # Sisi 1 Segitiga Bola: Busur PZ (90° - |L|)
     s_pz = slerp(P, Z, 50)
     fig.add_trace(go.Scatter3d(
         x=s_pz[:, 0], y=s_pz[:, 1], z=s_pz[:, 2],
@@ -248,7 +280,6 @@ def plot_bola_langit_rasydul(L_deg, aq_deg, solusi_list):
         name="Sisi PZ (90° - L)"
     ))
 
-    # Busur Azimut Kiblat A_Q di Horizon dari Utara searah jarum jam
     az_arc = np.linspace(0.0, math.radians(aq_deg), 80)
     fig.add_trace(go.Scatter3d(
         x=1.015 * np.cos(az_arc), y=1.015 * np.sin(az_arc), z=np.zeros_like(az_arc),
@@ -256,7 +287,6 @@ def plot_bola_langit_rasydul(L_deg, aq_deg, solusi_list):
         name=f"Busur Azimut A_Q ({aq_deg:.1f}°)"
     ))
 
-    # Lingkaran Vertikal Kiblat di ufuk & busur melewati Zenith (Z)
     aq_rad = math.radians(aq_deg)
     H_q = np.array([math.cos(aq_rad), math.sin(aq_rad), 0.0])
     H_opp = np.array([-math.cos(aq_rad), -math.sin(aq_rad), 0.0])
@@ -273,8 +303,6 @@ def plot_bola_langit_rasydul(L_deg, aq_deg, solusi_list):
         marker=dict(color="gold", size=6), text=["Arah Kiblat"], textposition="top center", showlegend=False
     ))
 
-    # Plot posisi Matahari M serta melengkapi segitiga bola P-Z-M (sisi PM & sisi ZM)
-    warna_sol = ["#38bdf8", "#fb923c"]
     solusi_terurut = sorted(solusi_list, key=lambda x: not x["teramati"])
     for idx, sol in enumerate(solusi_terurut):
         alt_rad = math.radians(sol["h_deg"])
@@ -290,7 +318,6 @@ def plot_bola_langit_rasydul(L_deg, aq_deg, solusi_list):
             text=[label_m], textposition="middle left", name=label_m
         ))
 
-        # Sisi 2 Segitiga Bola: Busur PM (90° - d)
         s_pm = slerp(P, M, 50)
         fig.add_trace(go.Scatter3d(
             x=s_pm[:, 0], y=s_pm[:, 1], z=s_pm[:, 2],
@@ -299,7 +326,6 @@ def plot_bola_langit_rasydul(L_deg, aq_deg, solusi_list):
             showlegend=(idx == 0)
         ))
 
-        # Sisi 3 Segitiga Bola: Busur ZM (z = 90° - h) pada bidang vertikal Kiblat
         s_zm = slerp(Z, M, 50) * 1.008
         fig.add_trace(go.Scatter3d(
             x=s_zm[:, 0], y=s_zm[:, 1], z=s_zm[:, 2],
@@ -308,7 +334,6 @@ def plot_bola_langit_rasydul(L_deg, aq_deg, solusi_list):
             showlegend=(idx == 0)
         ))
 
-        # Busur kecil sudut jam t di sekitar Kutub P untuk solusi siang
         if sol["teramati"]:
             p_z_arc = slerp(P, Z, 30)
             p_m_arc = slerp(P, M, 30)
@@ -422,7 +447,7 @@ bujur_daerah = st.selectbox(
 )
 
 # Perhitungan inti
-aq_deg, y_aq, x_aq = hitung_azimut_kiblat(L_deg, B_deg)
+aq_deg, y_aq, x_aq, dB_deg, suku_1_aq, suku_2_aq = hitung_azimut_kiblat(L_deg, B_deg)
 aq_barat_utara = (360.0 - aq_deg) % 360.0
 koreksi_eot_jam = -(eot_menit / 60.0)
 koreksi_bujur_jam = (bujur_daerah - B_deg) / 15.0
@@ -454,95 +479,208 @@ tab_rumus, tab_visual, tab_istiwa, tab_eksperimen = st.tabs([
 ])
 
 # ------------------------------------------
-# TAB 1: PENURUNAN RUMUS & LANGKAH HITUNG
+# TAB 1: PENURUNAN RUMUS & HITUNGAN SANGAT DETAIL (5 LANGKAH)
 # ------------------------------------------
 with tab_rumus:
-    st.header("Penurunan Rumus Rasydul Kiblat Harian (Segitiga Bola P–Z–M)")
-
-    with st.expander("📖 Asal-Usul Matematis dari Segitiga Bola P–Z–M pada Bola Langit", expanded=True):
-        st.markdown(
-            "**1. Unsur Segitiga Bola P–Z–M:**\n"
-            "- **Titik sudut:** $P$ (Kutub Langit Utara/NCP), $Z$ (*Zenith* pengamat), dan $M$ (pusat Matahari).\n"
-            "- **Tiga sisi busur:** $PZ = 90^\\circ - L$ (komplemen lintang), $PM = 90^\\circ - d$ (komplemen deklinasi), dan $ZM = z = 90^\\circ - h$ (jarak *zenith*).\n"
-            "- **Sudut di Kutub ($\\angle ZPM = t$):** Sudut jam Matahari ($t < 0$ di timur/pagi, $t > 0$ di barat/sore).\n"
-            "- **Sudut di *Zenith* ($\\angle PZM$):** $A_\\odot$ saat di timur ($t < 0$) atau $360^\\circ - A_\\odot$ saat di barat ($t > 0$), dengan $A_\\odot$ diukur dari Utara searah jarum jam."
-        )
-
-        st.markdown("**2. Asal-Usul Persamaan 1 (Aturan Kosinus Sisi terhadap $PM$ dan $ZM$):**")
-        st.latex(r"""
-        \begin{aligned}
-        \cos(PM) &= \cos(PZ)\cos(ZM) + \sin(PZ)\sin(ZM)\cos(\angle PZM) \\
-        \sin d &= \sin L \sin h + \cos L \cos h \cos A_\odot \\
-        \cos L \cos h \cos A_\odot &= \sin d - \sin L(\sin L \sin d + \cos L \cos d \cos t) \\
-        \cos L \cos h \cos A_\odot &= \sin d \cos^2 L - \sin L \cos L \cos d \cos t \\
-        \cos h \cos A_\odot &= \cos L \sin d - \sin L \cos d \cos t
-        \end{aligned}
-        """)
-
-        st.markdown("**3. Asal-Usul Persamaan 2 (Aturan Sinus Segitiga Bola P–Z–M):**")
-        st.latex(r"""
-        \begin{aligned}
-        \frac{\sin(ZM)}{\sin(\angle ZPM)} &= \frac{\sin(PM)}{\sin(\angle PZM)} \implies \frac{\cos h}{-\sin t} = \frac{\cos d}{\sin A_\odot} \\
-        \cos h \sin A_\odot &= -\cos d \sin t
-        \end{aligned}
-        """)
-
-    st.markdown("**Langkah 1: Menentukan Azimut Kiblat ($A_Q$) dari Utara Searah Jarum Jam**")
-    st.latex(r"\tan A_Q = \frac{\sin(B_K - B)}{\cos L \tan L_K - \sin L \cos(B_K - B)}")
-    st.latex(
-        rf"A_Q = \operatorname{{atan2}}({y_aq:+.5f},\; {x_aq:+.5f}) = \mathbf{{{aq_deg:.4f}^\circ}}"
+    st.header("Penurunan Rumus & Hitungan Rasydul Kiblat (5 Langkah Terperinci)")
+    st.info(
+        "**Perbedaan Prinsip dengan Perhitungan Waktu Maghrib (Soal 3 UTS):**\n"
+        "- Pada **Waktu Maghrib**, tinggi Matahari diketahui ($h = -1^\\circ$), sehingga pada $\\sin h = \\sin L \\sin d + \\cos L \\cos d \\cos t$ variabel sudut jam hanya muncul **satu kali** dalam $\\cos t$ dan langsung bisa dibalik memakai $\\arccos$.\n"
+        "- Pada **Rasydul Kiblat**, tinggi Matahari tidak diketahui; yang diketahui adalah **azimut Matahari sejajar garis Kiblat** ($A_\\odot = A_Q$ atau $A_Q \\pm 180^\\circ$). Akibatnya $\\cos t$ dan $\\sin t$ muncul bersamaan sehingga perlu disatukan memakai **segitiga siku-siku bantu**."
     )
 
-    st.markdown("**Langkah 2: Membentuk Persamaan $a\\cos t + b\\sin t = c$ pada Bola Langit**")
+    sin_L_val = math.sin(math.radians(L_deg))
+    cos_L_val = math.cos(math.radians(L_deg))
+    tan_LK_val = math.tan(math.radians(L_KABAH))
+    sin_d_val = math.sin(math.radians(d_deg))
+    cos_d_val = math.cos(math.radians(d_deg))
+    tan_d_val = math.tan(math.radians(d_deg))
+    cos_dB_val = math.cos(math.radians(dB_deg))
+    sin_aq_val = math.sin(math.radians(aq_deg))
+    cos_aq_val = math.cos(math.radians(aq_deg))
+
+    # ==========================================
+    # LANGKAH 1
+    # ==========================================
+    st.subheader("Langkah 1: Hitung Azimut Kiblat ($A_Q$) dari Segitiga Terestrial ($P - Z - K$)")
     st.markdown(
-        "Dengan mensubstitusikan syarat lintas vertikal Kiblat $A_\\odot = A_Q$ (atau $A_Q \\pm 180^\\circ$) ke dalam dua persamaan bola langit di atas lalu mengeliminasi $\\cos h$ dan $\\cos d$:"
+        "**1.1. Definisi Unsur Segitiga Bola Terestrial ($P - Z - K$):**\n"
+        f"- $P$ = Kutub Utara Bumi, $Z$ = Posisi Pengamat ($L = {L_deg:.2f}^\\circ$, $B = {B_deg:.2f}^\\circ\\text{{ BT}}$), $K$ = Ka'bah ($L_K = {L_KABAH:.4f}^\\circ\\text{{ LU}}$, $B_K = {B_KABAH:.4f}^\\circ\\text{{ BT}}$).\n"
+        "- Sisi $PZ = 90^\\circ - L$ (co-lintang pengamat) dan sisi $PK = 90^\\circ - L_K$ (co-lintang Ka'bah).\n"
+        "- Sudut di Kutub $P$ adalah Selisih Bujur ($\\Delta B = B_K - B$)."
     )
-    st.latex(r"""
-    \begin{aligned}
-    (\cos L \sin d - \sin L \cos d \cos t)\sin A_Q &= (-\cos d \sin t)\cos A_Q \\
-    (\cos L \tan d - \sin L \cos t)\sin A_Q &= -\sin t \cos A_Q
-    \end{aligned}
-    """)
-    st.latex(r"\underbrace{(\sin L \sin A_Q)}_{a}\cos t + \underbrace{(-\cos A_Q)}_{b}\sin t = \underbrace{\cos L \tan d \sin A_Q}_{c}")
+    st.latex(rf"\Delta B = B_K - B = {B_KABAH:.4f}^\circ - {B_deg:.2f}^\circ = \mathbf{{{dB_deg:+.4f}^\circ}}")
 
-    st.latex(
-        r"\begin{aligned}"
-        + rf"a &= \sin({L_deg:.2f}^\circ)\sin({aq_deg:.4f}^\circ) = {hasil_rk['a']:+.6f} \\"
-        + rf"b &= -\cos({aq_deg:.4f}^\circ) = {hasil_rk['b']:+.6f} \\"
-        + rf"c &= \cos({L_deg:.2f}^\circ)\tan({d_deg:.4f}^\circ)\sin({aq_deg:.4f}^\circ) = {hasil_rk['c']:+.6f}"
-        + r"\end{aligned}"
+    st.markdown("**1.2. Rumus Azimut Kiblat & Rincian Perhitungan Numerik:**")
+    st.latex(r"\tan A_Q = \frac{\sin(\Delta B)}{\cos L \tan L_K - \sin L \cos(\Delta B)}")
+
+    st.markdown("Hitung masing-masing komponen pembilang ($Y$) dan penyebut ($X$) secara terpisah:")
+    st.latex(rf"Y = \sin(\Delta B) = \sin({dB_deg:+.4f}^\circ) = \mathbf{{{y_aq:+.6f}}}")
+    st.latex(rf"\text{{Suku 1 Penyebut}} = \cos L \tan L_K = \cos({L_deg:.2f}^\circ)\tan({L_KABAH:.4f}^\circ) = ({cos_L_val:.6f})({tan_LK_val:.6f}) = {suku_1_aq:+.6f}")
+    st.latex(rf"\text{{Suku 2 Penyebut}} = \sin L \cos(\Delta B) = \sin({L_deg:.2f}^\circ)\cos({dB_deg:+.4f}^\circ) = ({sin_L_val:+.6f})({cos_dB_val:+.6f}) = {suku_2_aq:+.6f}")
+    st.latex(rf"X = \text{{Suku 1}} - \text{{Suku 2}} = ({suku_1_aq:+.6f}) - ({suku_2_aq:+.6f}) = \mathbf{{{x_aq:+.6f}}}")
+
+    st.markdown(
+        f"**1.3. Penentuan Kuadran Azimut ($0^\\circ\\text{{–}}360^\\circ$):**\n"
+        f"- Pembilang $Y = {y_aq:+.6f}$ ({'Barat' if y_aq < 0 else 'Timur'}) dan Penyebut $X = {x_aq:+.6f}$ ({'Utara' if x_aq > 0 else 'Selatan'})."
+    )
+    st.latex(rf"A_Q = \operatorname{{atan2}}({y_aq:+.6f},\; {x_aq:+.6f}) \bmod 360^\circ = \mathbf{{{aq_deg:.4f}^\circ}}")
+
+    st.divider()
+
+    # ==========================================
+    # LANGKAH 2
+    # ==========================================
+    st.subheader("Langkah 2: Transformasi Segitiga Terestrial ($P - Z - K$) ke Segitiga Bola Langit ($P - Z - M$)")
+    st.markdown(
+        "**2.1. Korespondensi Satu-Satu Antar-Unsur Segitiga Bola:**\n"
+        "Segitiga bola langit $P - Z - M$ memiliki struktur geometri yang identik dengan segitiga bumi $P - Z - K$. "
+        "Kita cukup mengganti titik Ka'bah ($K$) dengan pusat Matahari ($M$):"
+    )
+    df_korespondensi = pd.DataFrame([
+        {"Unsur Segitiga": "Titik Kutub", "Segitiga Terestrial (P–Z–K)": "Kutub Utara Bumi (P)", "Segitiga Bola Langit (P–Z–M)": "Kutub Langit Utara (P)"},
+        {"Unsur Segitiga": "Titik Puncak Atas", "Segitiga Terestrial (P–Z–K)": "Lokasi Pengamat (Z)", "Segitiga Bola Langit (P–Z–M)": "Zenith Pengamat (Z)"},
+        {"Unsur Segitiga": "Titik Target", "Segitiga Terestrial (P–Z–K)": "Ka'bah (K)", "Segitiga Bola Langit (P–Z–M)": "Pusat Matahari (M)"},
+        {"Unsur Segitiga": "Lintang Target", "Segitiga Terestrial (P–Z–K)": "Lintang Ka'bah (L_K)", "Segitiga Bola Langit (P–Z–M)": "Deklinasi Matahari (d)"},
+        {"Unsur Segitiga": "Sudut di Kutub P", "Segitiga Terestrial (P–Z–K)": "Selisih Bujur (ΔB = B_K - B)", "Segitiga Bola Langit (P–Z–M)": "Negatif Sudut Jam (-t)"},
+        {"Unsur Segitiga": "Sudut di Z (Azimut)", "Segitiga Terestrial (P–Z–K)": "Azimut Kiblat (A_Q)", "Segitiga Bola Langit (P–Z–M)": "Azimut Matahari (A_☉ = A_Q atau A_Q ± 180°)"}
+    ])
+    st.table(df_korespondensi)
+
+    st.markdown(
+        "**2.2. Mengapa $\\Delta B$ Diganti Menjadi $-t$?**\n"
+        "- Pada segitiga terestrial, $\\Delta B = B_K - B$ bernilai **negatif** apabila target berada di sebelah **Barat** pengamat, dan **positif** apabila target di sebelah **Timur**.\n"
+        "- Sebaliknya, dalam konvensi astronomi, sudut jam **$t$** bernilai **negatif** saat Matahari di langit **Timur (pagi)** dan **positif** saat Matahari di langit **Barat (sore)**.\n"
+        "- Karena tanda Timur/Barat pada $\\Delta B$ dan $t$ saling berlawanan, maka substitusi yang tepat adalah $\\Delta B \\longrightarrow -t$."
     )
 
-    st.markdown("**Langkah 3: Penyelesaian dengan Metode Sudut Bantu ($u$)**")
-    st.markdown("Mengubah $a = R\\cos u$ dan $b = R\\sin u$ sehingga $a\\cos t + b\\sin t = R\\cos(t - u) = c$:")
-    st.latex(r"""
-    \begin{aligned}
-    R &= \sqrt{a^2 + b^2}, \qquad u = \operatorname{atan2}(b, a) \\
-    \cos(t - u) &= \frac{c}{R} \implies t_{1,2} = u \pm \arccos\left(\frac{c}{R}\right)
-    \end{aligned}
-    """)
+    st.markdown("**2.3. Substitusi ke Rumus Azimut & Sifat Fungsi Ganjil-Genap:**")
+    st.markdown("Mulai dari rumus Langkah 1, lalu ganti $L_K \\to d$ dan $\\Delta B \\to -t$ (syarat sejajar garis Kiblat membuat $\\tan A_\\odot = \\tan A_Q$):")
+    st.latex(r"\tan A_Q = \frac{\sin(-t)}{\cos L \tan d - \sin L \cos(-t)}")
+    st.markdown("Terapkan identitas trigonometri dasar untuk sudut negatif: $\\sin(-t) = -\\sin t$ (fungsi ganjil) dan $\\cos(-t) = +\\cos t$ (fungsi genap):")
+    st.latex(r"\tan A_Q = \frac{-\sin t}{\cos L \tan d - \sin L \cos t}")
+
+    st.divider()
+
+    # ==========================================
+    # LANGKAH 3
+    # ==========================================
+    st.subheader("Langkah 3: Manipulasi Aljabar (Kali Silang) Membentuk $a\\cos t + b\\sin t = c$")
+    st.markdown("**3.1. Jabarkan $\\tan A_Q$ dan Lakukan Perkalian Silang:**")
+    st.markdown(r"Tuliskan $\tan A_Q = \dfrac{\sin A_Q}{\cos A_Q}$, sehingga:")
+    st.latex(r"\frac{\sin A_Q}{\cos A_Q} = \frac{-\sin t}{\cos L \tan d - \sin L \cos t}")
+    st.markdown("Kalikan silang pembilang dan penyebut kedua ruas:")
+    st.latex(r"\sin A_Q \bigl(\cos L \tan d - \sin L \cos t\bigr) = \cos A_Q (-\sin t)")
+    st.markdown("Buka tanda kurung dengan hukum distributif:")
+    st.latex(r"\cos L \tan d \sin A_Q - (\sin L \sin A_Q)\cos t = -(\cos A_Q)\sin t")
+
+    st.markdown("**3.2. Kumpulkan Suku Variabel $t$ di Ruas Kiri dan Konstanta di Ruas Kanan:**")
+    st.markdown("Pindahkan $-(\\sin L \\sin A_Q)\\cos t$ ke ruas kanan (atau tukar posisi antarsuku) sehingga seluruh suku yang memuat $t$ berkumpul di ruas kiri:")
+    st.latex(r"(\sin L \sin A_Q)\cos t + (-\cos A_Q)\sin t = \cos L \tan d \sin A_Q")
+    st.markdown("Dengan mendefinisikan tiga koefisien konstanta $a$, $b$, dan $c$, persamaan di atas berbentuk linear dalam $\\cos t$ dan $\\sin t$:")
+    st.latex(r"a\cos t + b\sin t = c")
+    st.latex(r"a = \sin L \sin A_Q, \qquad b = -\cos A_Q, \qquad c = \cos L \tan d \sin A_Q")
+
+    st.markdown("**3.3. Perhitungan Numerik Koefisien $a$, $b$, dan $c$ Secara Rinci:**")
+    st.latex(rf"a = \sin({L_deg:.2f}^\circ)\sin({aq_deg:.4f}^\circ) = ({sin_L_val:+.6f})({sin_aq_val:+.6f}) = \mathbf{{{hasil_rk['a']:+.6f}}}")
+    st.latex(rf"b = -\cos({aq_deg:.4f}^\circ) = -({cos_aq_val:+.6f}) = \mathbf{{{hasil_rk['b']:+.6f}}}")
+    st.latex(rf"c = \cos({L_deg:.2f}^\circ)\tan({d_deg:.4f}^\circ)\sin({aq_deg:.4f}^\circ) = ({cos_L_val:.6f})({tan_d_val:+.6f})({sin_aq_val:+.6f}) = \mathbf{{{hasil_rk['c']:+.6f}}}")
+    st.markdown("Persamaan numerik yang harus diselesaikan menjadi:")
+    st.latex(rf"({hasil_rk['a']:+.6f})\cos t + ({hasil_rk['b']:+.6f})\sin t = {hasil_rk['c']:+.6f}")
+
+    st.divider()
+
+    # ==========================================
+    # LANGKAH 4
+    # ==========================================
+    st.subheader("Langkah 4: Satukan $\\cos t$ dan $\\sin t$ dengan Segitiga Siku-Siku Bantu ($R$ dan $u$)")
+    st.markdown(
+        "**4.1. Pembuktian Aljabar Segitiga Siku-Siku Bantu:**\n"
+        "Kalkulator tidak memiliki tombol langsung untuk membalik gabungan $\\cos t$ dan $\\sin t$ secara terpisah. "
+        "Oleh karena itu, kita konstruksikan sebuah **segitiga siku-siku bantu** dengan:\n"
+        "- Sisi mendatar (sumbu-X) = $a$\n"
+        "- Sisi tegak (sumbu-Y) = $b$\n"
+        "- Sisi miring (hipotenusa) = $R > 0$ dan sudut arah = $u$"
+    )
+    st.markdown("Dari definisi sinus dan kosinus pada segitiga siku-siku tersebut, berlaku:")
+    st.latex(r"a = R\cos u, \qquad b = R\sin u")
+    st.markdown("Kuadratkan dan jumlahkan kedua persamaan untuk mendapatkan rumus sisi miring $R$:")
+    st.latex(r"a^2 + b^2 = R^2\cos^2 u + R^2\sin^2 u = R^2(\cos^2 u + \sin^2 u) = R^2 \implies R = \sqrt{a^2 + b^2}")
+    st.markdown("Bagikan persamaan $b$ dengan $a$ untuk mendapatkan sudut bantu $u$ (menggunakan `atan2(b, a)` agar kuadran $a$ dan $b$ tepat):")
+    st.latex(r"\frac{b}{a} = \frac{R\sin u}{R\cos u} = \tan u \implies u = \operatorname{atan2}(b, a)")
+    st.markdown("Sekarang substitusikan $a = R\\cos u$ dan $b = R\\sin u$ kembali ke persamaan $a\\cos t + b\\sin t = c$:")
+    st.latex(r"(R\cos u)\cos t + (R\sin u)\sin t = c")
+    st.latex(r"R\bigl(\cos t \cos u + \sin t \sin u\bigr) = c")
+    st.markdown("Gunakan identitas trigonometri selisih dua sudut $\\cos(t - u) = \\cos t \\cos u + \\sin t \\sin u$, sehingga dua suku menyatu menjadi satu kosinus tunggal:")
+    st.latex(r"R\cos(t - u) = c \implies \cos(t - u) = \frac{c}{R}")
+
+    st.markdown(
+        "**4.2. Rumus Dua Kandidat Sudut Jam ($t_1$ dan $t_2$):**\n"
+        "Karena fungsi kosinus bernilai sama untuk sudut positif dan negatif ($\\cos(+\\Delta) = \\cos(-\\Delta)$), maka selisih $(t - u)$ memiliki dua kemungkinan nilai:"
+    )
+    st.latex(r"\Delta = \arccos\left(\frac{c}{R}\right)")
+    st.latex(r"t_1 = \operatorname{norm}(u + \Delta), \qquad t_2 = \operatorname{norm}(u - \Delta)")
+    st.caption("Catatan: Fungsi norm(·) menormalisasi sudut ke rentang (-180°, +180°] dengan menambah/mengurangi 360° jika keluar dari rentang tersebut.")
+
+    a_sq = hasil_rk["a"] ** 2
+    b_sq = hasil_rk["b"] ** 2
+    ab_sum = a_sq + b_sq
+
+    st.markdown("**4.3. Perhitungan Numerik Bertahap $R$, Kuadran $u$, $\\Delta$, $t_1$, dan $t_2$:**")
+    st.latex(rf"R = \sqrt{{({hasil_rk['a']:+.6f})^2 + ({hasil_rk['b']:+.6f})^2}} = \sqrt{{{a_sq:.6f} + {b_sq:.6f}}} = \sqrt{{{ab_sum:.6f}}} = \mathbf{{{hasil_rk['R']:.6f}}}")
+    st.markdown(f"- **Analisis Kuadran $u$:** Nilai $a = {hasil_rk['a']:+.6f}$ dan $b = {hasil_rk['b']:+.6f}$ berada pada **{deskripsi_kuadran(hasil_rk['a'], hasil_rk['b'])}**.")
+    st.latex(rf"u = \operatorname{{atan2}}({hasil_rk['b']:+.6f},\; {hasil_rk['a']:+.6f}) = \mathbf{{{hasil_rk['u_deg']:.4f}^\circ}}")
+    st.latex(rf"\cos(t - u) = \frac{{{hasil_rk['c']:+.6f}}}{{{hasil_rk['R']:.6f}}} = \mathbf{{{hasil_rk['rasio']:+.6f}}}")
 
     if abs(hasil_rk["rasio"]) <= 1.0:
-        st.latex(
-            r"\begin{aligned}"
-            + rf"R &= \sqrt{{({hasil_rk['a']:+.6f})^2 + ({hasil_rk['b']:+.6f})^2}} = {hasil_rk['R']:.6f} \\"
-            + rf"u &= \operatorname{{atan2}}({hasil_rk['b']:+.6f},\; {hasil_rk['a']:+.6f}) = {hasil_rk['u_deg']:.4f}^\circ \\"
-            + rf"\cos(t - u) &= \frac{{{hasil_rk['c']:+.6f}}}{{{hasil_rk['R']:.6f}}} = {hasil_rk['rasio']:+.6f} \\"
-            + rf"\Delta &= \arccos({hasil_rk['rasio']:+.6f}) = {hasil_rk['delta_deg']:.4f}^\circ"
-            + r"\end{aligned}"
+        st.markdown(f"- **Syarat Eksistensi Solusi:** Karena $|c/R| = {abs(hasil_rk['rasio']):.6f} \\le 1$, persamaan memiliki solusi riil.")
+        st.latex(rf"\Delta = \arccos({hasil_rk['rasio']:+.6f}) = \mathbf{{{hasil_rk['delta_deg']:.4f}^\circ}}")
+        st.latex(rf"t_1 = {hasil_rk['u_deg']:.4f}^\circ + {hasil_rk['delta_deg']:.4f}^\circ = {hasil_rk['t1_raw']:+.4f}^\circ \implies \mathbf{{{hasil_rk['t1_norm']:+.4f}^\circ}}")
+        st.latex(rf"t_2 = {hasil_rk['u_deg']:.4f}^\circ - {hasil_rk['delta_deg']:.4f}^\circ = {hasil_rk['t2_raw']:+.4f}^\circ \implies \mathbf{{{hasil_rk['t2_norm']:+.4f}^\circ}}")
+
+        st.divider()
+
+        # ==========================================
+        # LANGKAH 5
+        # ==========================================
+        st.subheader("Langkah 5: Uji Siang Hari ($h > 0^\\circ$), Konversi Waktu Lokal, & Uji Balik Azimut")
+        st.markdown(
+            "**5.1. Mengapa Muncul Dua Kandidat Sudut Jam ($t_1$ dan $t_2$)?**\n"
+            "Lingkaran vertikal Kiblat membentang $360^\\circ$ membelah bola langit menjadi dua sisi berlawanan: arah Kiblat ($A_Q$) dan arah seberangnya ($A_Q \\pm 180^\\circ$). "
+            "Dalam 24 jam, lintasan harian Matahari memotong lingkaran vertikal ini **dua kali**: satu kali di atas ufuk (**siang hari**, $h > 0^\\circ$) dan satu kali di bawah ufuk (**malam hari**, $h \\le 0^\\circ$)."
         )
 
-        st.markdown("**Langkah 4: Evaluasi Kedua Akar Sudut Jam & Pemeriksaan Ketinggian Matahari ($h$)**")
+        st.markdown("**5.2. Uji Ketinggian Matahari ($h$) Menggunakan Rumus Soal 3 UTS:**")
+        st.latex(r"\sin h = \sin L \sin d + \cos L \cos d \cos t")
+        sinL_sind = sin_L_val * sin_d_val
+        cosL_cosd = cos_L_val * cos_d_val
+        st.latex(rf"\sin L \sin d = ({sin_L_val:+.6f})({sin_d_val:+.6f}) = {sinL_sind:+.6f}")
+        st.latex(rf"\cos L \cos d = ({cos_L_val:.6f})({cos_d_val:.6f}) = {cosL_cosd:.6f}")
+
+        for sol in hasil_rk["solusi"]:
+            status_txt = "VALID / TERAMATI (Siang Hari, h > 0°)" if sol["teramati"] else "GUGUR / MALAM HARI (Di bawah ufuk, h ≤ 0°)"
+            st.markdown(f"- **Uji {sol['akar']} ($t = {sol['t_deg']:+.4f}^\\circ$):**")
+            st.latex(
+                rf"\sin h = ({sinL_sind:+.6f}) + ({cosL_cosd:.6f})\cos({sol['t_deg']:+.4f}^\circ) = {sol['sin_h']:+.6f} "
+                rf"\implies h = \arcsin({sol['sin_h']:+.6f}) = \mathbf{{{sol['h_deg']:+.2f}^\circ}} \;\;[\text{{{status_txt}}}]"
+            )
+
+        st.markdown("**5.3. Konversi Waktu Kulminasi Atas (*Meridian Pass*) & Jam Rasydul Kiblat Lokal:**")
+        st.latex(r"T_{\text{kulm}} = 12^{\text{h}} - \frac{e}{60} + \frac{B_d - B}{15}")
+        st.latex(rf"\text{{Koreksi EoT}} = -\frac{{{eot_menit:+.2f}\text{{ m}}}}{{60}} = {koreksi_eot_jam:+.5f}\text{{ jam}} \;({format_durasi_jam(koreksi_eot_jam)})")
+        st.latex(rf"\text{{Koreksi Bujur}} = \frac{{{bujur_daerah:.0f}^\circ - {B_deg:.2f}^\circ}}{{15}} = {koreksi_bujur_jam:+.5f}\text{{ jam}} \;({format_durasi_jam(koreksi_bujur_jam)})")
+        st.latex(rf"T_{{\text{{kulm}}}} = 12:00:00 + ({format_durasi_jam(koreksi_eot_jam)}) + ({format_durasi_jam(koreksi_bujur_jam)}) = \mathbf{{{format_jam(meridian_pass_jam)}}}")
+
         df_solusi = pd.DataFrame([
             {
                 "Kandidat": s["akar"],
-                "Sudut Jam (t)": f"{s['t_deg']:+.4f}° ({format_durasi_t(s['t_deg'])})",
+                "Sudut Jam (t)": f"{s['t_deg']:+.4f}°",
+                "Selisih Waktu (t/15)": format_durasi_t(s["t_deg"]),
                 "Waktu Lokal": s["jam_str"],
-                "Tinggi Matahari (h)": f"{s['h_deg']:+.2f}°",
+                "Tinggi (h)": f"{s['h_deg']:+.2f}°",
                 "Azimut Matahari": f"{s['A_matahari']:.2f}°",
                 "Arah Bayangan": f"{s['A_bayangan']:.2f}°",
-                "Status Pengamatan": "✅ Teramati (Di Atas Ufuk)" if s["teramati"] else "❌ Malam / Di Bawah Ufuk",
-                "Keterangan Geometri": s["relasi"]
+                "Status": "✅ Teramati (Siang)" if s["teramati"] else "❌ Malam (h ≤ 0°)"
             }
             for s in hasil_rk["solusi"]
         ])
@@ -550,15 +688,21 @@ with tab_rumus:
 
         if solusi_siang:
             s_ok = solusi_siang[0]
+            st.markdown("**5.4. Rincian Jam Rasydul Kiblat Teramati & Uji Balik Azimut Matahari ($A_\\odot$):**")
+            st.latex(rf"\Delta T = \frac{{{s_ok['t_deg']:+.4f}^\circ}}{{15^\circ/\text{{jam}}}} = {s_ok['t_deg']/15.0:+.5f}\text{{ jam}} = \mathbf{{{format_durasi_t(s_ok['t_deg'])}}}")
+            st.latex(rf"T_{{\text{{RK}}}} = {format_jam(meridian_pass_jam)} + ({format_durasi_t(s_ok['t_deg'])}) = \mathbf{{{s_ok['jam_str']}}}")
+            st.markdown("Masukkan kembali $t_{\\text{valid}}$ ke rumus azimut Matahari untuk memverifikasi ketepatan sudutnya:")
+            st.latex(r"\tan A_\odot = \frac{-\cos d \sin t}{\cos L \sin d - \sin L \cos d \cos t}")
+            st.latex(rf"A_\odot = \operatorname{{atan2}}({s_ok['y_az']:+.6f},\; {s_ok['x_az']:+.6f}) \bmod 360^\circ = \mathbf{{{s_ok['A_matahari']:.4f}^\circ}}")
             st.success(
-                f"**Kesimpulan Pengamatan:** Pada tanggal ini, rasydul kiblat yang dapat diamati terjadi pada pukul "
-                f"**`{s_ok['jam_str']}`** ($h = {s_ok['h_deg']:.2f}^\\circ$). {s_ok['relasi']}."
+                f"**Kesimpulan Pengamatan:** Rasydul kiblat yang teramati terjadi pada pukul **`{s_ok['jam_str']}`** ($h = {s_ok['h_deg']:.2f}^\\circ$). "
+                f"Azimut Matahari $A_\\odot = {s_ok['A_matahari']:.2f}^\\circ$ terhadap Azimut Kiblat $A_Q = {aq_deg:.2f}^\\circ$: **{s_ok['relasi']}**."
             )
         else:
             st.warning("Pada lintang dan deklinasi ini, kedua akar matematis terjadi saat Matahari berada di bawah horizon ($h \\le 0^\\circ$).")
     else:
         st.error(
-            f"Nilai $|c / R| = {abs(hasil_rk['rasio']):.4f} > 1$, sehingga persamaan tidak memiliki solusi riil pada tanggal dan lintang tersebut."
+            f"Nilai $|c / R| = {abs(hasil_rk['rasio']):.6f} > 1$, sehingga persamaan tidak memiliki solusi riil pada tanggal dan lintang tersebut."
         )
 
 # ------------------------------------------
@@ -616,7 +760,7 @@ with tab_istiwa:
         },
         {
             "Aspek Perbandingan": "Metode Perhitungan",
-            "Rasydul Kiblat Harian": "Menyelesaikan a cos t + b sin t = c dengan sudut bantu u",
+            "Rasydul Kiblat Harian": "Menyelesaikan a cos t + b sin t = c dengan segitiga bantu (R, u)",
             "Istiwa A'zam (Global Rashdul Qibla)": "Mengonversi waktu kulminasi Makkah (12:00 LMT + EoT) ke zona waktu lokal"
         },
         {
@@ -635,7 +779,7 @@ with tab_istiwa:
         d_ist, e_ist, _ = estimasi_solar_params(tgl_ist)
         kulm_makkah_lokal = 12.0 - (e_ist / 60.0) + ((bujur_daerah - B_KABAH) / 15.0)
         t_ist_deg = (kulm_makkah_lokal - (12.0 - e_ist / 60.0 + (bujur_daerah - B_deg) / 15.0)) * 15.0
-        h_ist, A_ist = posisi_matahari_dari_t(L_deg, d_ist, t_ist_deg)
+        h_ist, A_ist, _, _, _, _, _ = posisi_matahari_dari_t(L_deg, d_ist, t_ist_deg)
         rows_ist.append({
             "Peristiwa": label_ist,
             "Deklinasi (d)": f"{d_ist:+.2f}°",
