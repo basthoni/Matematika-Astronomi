@@ -93,15 +93,19 @@ def format_durasi_jam(jam_val):
     d = total_detik % 60
     return f"{tanda}{j:02d}j {m:02d}m {d:02d}d"
 
-def deskripsi_kuadran(x_val, y_val):
-    if x_val > 0 and y_val >= 0:
-        return "Kuadran I (a > 0, b ≥ 0 → sudut 0° s.d. +90°)"
-    elif x_val <= 0 and y_val > 0:
-        return "Kuadran II (a ≤ 0, b > 0 → sudut +90° s.d. +180°)"
-    elif x_val < 0 and y_val <= 0:
-        return "Kuadran III (a < 0, b ≤ 0 → sudut -180° s.d. -90°)"
+def hitung_arctan_kalkulator(pembilang, penyebut):
+    """Mengembalikan nilai raw arctan(pembilang/penyebut) dan teks langkah penyesuaian penyebut."""
+    if abs(penyebut) < 1e-12:
+        sudut_akhir = 90.0 if pembilang >= 0 else -90.0
+        return None, sudut_akhir, "Penyebut = 0, sehingga sudut langsung ±90°."
+    raw_deg = math.degrees(math.atan(pembilang / penyebut))
+    if penyebut > 0:
+        sudut_akhir = raw_deg
+        ket = f"Penyebut positif ({penyebut:+.6f} > 0), sehingga hasil kalkulator **{raw_deg:+.4f}°** langsung dipakai."
     else:
-        return "Kuadran IV (a ≥ 0, b < 0 → sudut -90° s.d. 0°)"
+        sudut_akhir = raw_deg + 180.0
+        ket = f"Penyebut negatif ({penyebut:+.6f} < 0), sehingga hasil kalkulator ditambah 180°: `{raw_deg:+.4f}° + 180°` = **{sudut_akhir:+.4f}°**."
+    return raw_deg, sudut_akhir, ket
 
 def hitung_azimut_kiblat(L_deg, B_deg):
     """Menghitung Azimut Kiblat dari Utara searah jarum jam (0° - 360°)."""
@@ -520,11 +524,16 @@ with tab_rumus:
     st.latex(rf"\text{{Suku 2 Penyebut}} = \sin L \cos(\Delta B) = \sin({L_deg:.2f}^\circ)\cos({dB_deg:+.4f}^\circ) = ({sin_L_val:+.6f})({cos_dB_val:+.6f}) = {suku_2_aq:+.6f}")
     st.latex(rf"X = \text{{Suku 1}} - \text{{Suku 2}} = ({suku_1_aq:+.6f}) - ({suku_2_aq:+.6f}) = \mathbf{{{x_aq:+.6f}}}")
 
+    raw_aq, adj_aq, ket_aq = hitung_arctan_kalkulator(y_aq, x_aq)
     st.markdown(
-        f"**1.3. Penentuan Kuadran Azimut ($0^\\circ\\text{{–}}360^\\circ$):**\n"
-        f"- Pembilang $Y = {y_aq:+.6f}$ ({'Barat' if y_aq < 0 else 'Timur'}) dan Penyebut $X = {x_aq:+.6f}$ ({'Utara' if x_aq > 0 else 'Selatan'})."
+        f"**1.3. Menghitung Sudut $A_Q$ ($0^\\circ\\text{{–}}360^\\circ$) di Kalkulator:**\n"
+        f"- Gunakan tombol $\\arctan$ ($\\tan^{{-1}}$) biasa, lalu cek tanda penyebut $X$: {ket_aq}\n"
+        f"- Jika hasil masih bernilai negatif, tambahkan $360^\\circ$ agar berada pada skala kompas $0^\\circ\\text{{–}}360^\\circ$."
     )
-    st.latex(rf"A_Q = \operatorname{{atan2}}({y_aq:+.6f},\; {x_aq:+.6f}) \bmod 360^\circ = \mathbf{{{aq_deg:.4f}^\circ}}")
+    if raw_aq is not None:
+        st.latex(rf"\arctan\left(\frac{{Y}}{{X}}\right) = \arctan\left(\frac{{{y_aq:+.6f}}}{{{x_aq:+.6f}}}\right) = {raw_aq:+.4f}^\circ \implies A_Q = \mathbf{{{aq_deg:.4f}^\circ}}")
+    else:
+        st.latex(rf"A_Q = \mathbf{{{aq_deg:.4f}^\circ}}")
 
     st.divider()
 
@@ -606,13 +615,21 @@ with tab_rumus:
     st.latex(r"a = R\cos u, \qquad b = R\sin u")
     st.markdown("Kuadratkan dan jumlahkan kedua persamaan untuk mendapatkan rumus sisi miring $R$:")
     st.latex(r"a^2 + b^2 = R^2\cos^2 u + R^2\sin^2 u = R^2(\cos^2 u + \sin^2 u) = R^2 \implies R = \sqrt{a^2 + b^2}")
-    st.markdown("Bagikan persamaan $b$ dengan $a$ untuk mendapatkan sudut bantu $u$ (menggunakan `atan2(b, a)` agar kuadran $a$ dan $b$ tepat):")
-    st.latex(r"\frac{b}{a} = \frac{R\sin u}{R\cos u} = \tan u \implies u = \operatorname{atan2}(b, a)")
+    st.markdown("Bagikan persamaan $b$ dengan $a$ untuk mendapatkan sudut bantu $u$:")
+    st.latex(r"\frac{b}{a} = \frac{R\sin u}{R\cos u} = \tan u \implies u = \arctan\left(\frac{b}{a}\right) \quad \text{(jika } a < 0\text{, tambahkan } 180^\circ\text{)}")
     st.markdown("Sekarang substitusikan $a = R\\cos u$ dan $b = R\\sin u$ kembali ke persamaan $a\\cos t + b\\sin t = c$:")
     st.latex(r"(R\cos u)\cos t + (R\sin u)\sin t = c")
     st.latex(r"R\bigl(\cos t \cos u + \sin t \sin u\bigr) = c")
     st.markdown("Gunakan identitas trigonometri selisih dua sudut $\\cos(t - u) = \\cos t \\cos u + \\sin t \\sin u$, sehingga dua suku menyatu menjadi satu kosinus tunggal:")
     st.latex(r"R\cos(t - u) = c \implies \cos(t - u) = \frac{c}{R}")
+
+    st.info(
+        "**Dua Cara Praktis Menghitung $R$ dan $u$ di Kalkulator Saintifik Mahasiswa:**\n"
+        "1. **Memakai tombol `tan⁻¹(b ÷ a)` biasa + satu patokan tanda $a$:** Hitung $\\arctan(b/a)$ di kalkulator, lalu lihat angka penyebut di bawah per ($a$). "
+        "**Jika $a$ positif ($a > 0$), hasil kalkulator langsung dipakai; jika $a$ negatif ($a < 0$), hasil kalkulator tinggal ditambah $180^\\circ$.**\n"
+        "2. **Memakai tombol `Pol(a, b)` (`Shift` + `+`):** Ketik `Pol(a, b)` pada kalkulator saintifik (seperti Casio fx-350 / fx-991), "
+        "maka layar kalkulator langsung mengeluarkan nilai sisi miring **$R$** sekaligus sudut kuadran penuh **$u$** dalam satu kali tekan."
+    )
 
     st.markdown(
         "**4.2. Rumus Dua Kandidat Sudut Jam ($t_1$ dan $t_2$):**\n"
@@ -625,11 +642,15 @@ with tab_rumus:
     a_sq = hasil_rk["a"] ** 2
     b_sq = hasil_rk["b"] ** 2
     ab_sum = a_sq + b_sq
+    raw_u, _, ket_u = hitung_arctan_kalkulator(hasil_rk["b"], hasil_rk["a"])
 
-    st.markdown("**4.3. Perhitungan Numerik Bertahap $R$, Kuadran $u$, $\\Delta$, $t_1$, dan $t_2$:**")
+    st.markdown("**4.3. Perhitungan Numerik Bertahap $R$, Sudut Bantu $u$, $\\Delta$, $t_1$, dan $t_2$:**")
     st.latex(rf"R = \sqrt{{({hasil_rk['a']:+.6f})^2 + ({hasil_rk['b']:+.6f})^2}} = \sqrt{{{a_sq:.6f} + {b_sq:.6f}}} = \sqrt{{{ab_sum:.6f}}} = \mathbf{{{hasil_rk['R']:.6f}}}")
-    st.markdown(f"- **Analisis Kuadran $u$:** Nilai $a = {hasil_rk['a']:+.6f}$ dan $b = {hasil_rk['b']:+.6f}$ berada pada **{deskripsi_kuadran(hasil_rk['a'], hasil_rk['b'])}**.")
-    st.latex(rf"u = \operatorname{{atan2}}({hasil_rk['b']:+.6f},\; {hasil_rk['a']:+.6f}) = \mathbf{{{hasil_rk['u_deg']:.4f}^\circ}}")
+    st.markdown(f"- **Cek Penyebut ($a$):** {ket_u}")
+    if raw_u is not None:
+        st.latex(rf"u_{{\text{{kalkulator}}}} = \arctan\left(\frac{{{hasil_rk['b']:+.6f}}}{{{hasil_rk['a']:+.6f}}}\right) = {raw_u:+.4f}^\circ \implies u = \mathbf{{{hasil_rk['u_deg']:.4f}^\circ}}")
+    else:
+        st.latex(rf"u = \mathbf{{{hasil_rk['u_deg']:.4f}^\circ}}")
     st.latex(rf"\cos(t - u) = \frac{{{hasil_rk['c']:+.6f}}}{{{hasil_rk['R']:.6f}}} = \mathbf{{{hasil_rk['rasio']:+.6f}}}")
 
     if abs(hasil_rk["rasio"]) <= 1.0:
@@ -688,12 +709,16 @@ with tab_rumus:
 
         if solusi_siang:
             s_ok = solusi_siang[0]
+            raw_az_ok, _, ket_az_ok = hitung_arctan_kalkulator(s_ok["y_az"], s_ok["x_az"])
             st.markdown("**5.4. Rincian Jam Rasydul Kiblat Teramati & Uji Balik Azimut Matahari ($A_\\odot$):**")
             st.latex(rf"\Delta T = \frac{{{s_ok['t_deg']:+.4f}^\circ}}{{15^\circ/\text{{jam}}}} = {s_ok['t_deg']/15.0:+.5f}\text{{ jam}} = \mathbf{{{format_durasi_t(s_ok['t_deg'])}}}")
             st.latex(rf"T_{{\text{{RK}}}} = {format_jam(meridian_pass_jam)} + ({format_durasi_t(s_ok['t_deg'])}) = \mathbf{{{s_ok['jam_str']}}}")
-            st.markdown("Masukkan kembali $t_{\\text{valid}}$ ke rumus azimut Matahari untuk memverifikasi ketepatan sudutnya:")
-            st.latex(r"\tan A_\odot = \frac{-\cos d \sin t}{\cos L \sin d - \sin L \cos d \cos t}")
-            st.latex(rf"A_\odot = \operatorname{{atan2}}({s_ok['y_az']:+.6f},\; {s_ok['x_az']:+.6f}) \bmod 360^\circ = \mathbf{{{s_ok['A_matahari']:.4f}^\circ}}")
+            st.markdown(f"Masukkan kembali $t_{{\\text{{valid}}}}$ ke rumus azimut Matahari untuk memverifikasi ketepatan sudutnya ({ket_az_ok}):")
+            st.latex(r"\tan A_\odot = \frac{-\cos d \sin t}{\cos L \sin d - \sin L \cos d \cos t} = \frac{Y_\odot}{X_\odot}")
+            if raw_az_ok is not None:
+                st.latex(rf"\arctan\left(\frac{{{s_ok['y_az']:+.6f}}}{{{s_ok['x_az']:+.6f}}}\right) = {raw_az_ok:+.4f}^\circ \implies A_\odot = \mathbf{{{s_ok['A_matahari']:.4f}^\circ}}")
+            else:
+                st.latex(rf"A_\odot = \mathbf{{{s_ok['A_matahari']:.4f}^\circ}}")
             st.success(
                 f"**Kesimpulan Pengamatan:** Rasydul kiblat yang teramati terjadi pada pukul **`{s_ok['jam_str']}`** ($h = {s_ok['h_deg']:.2f}^\\circ$). "
                 f"Azimut Matahari $A_\\odot = {s_ok['A_matahari']:.2f}^\\circ$ terhadap Azimut Kiblat $A_Q = {aq_deg:.2f}^\\circ$: **{s_ok['relasi']}**."
