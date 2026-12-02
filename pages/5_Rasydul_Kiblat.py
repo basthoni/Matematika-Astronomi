@@ -69,6 +69,20 @@ def norm_t_deg(deg):
     deg = (deg + 180.0) % 360.0 - 180.0
     return 180.0 if abs(deg + 180.0) < 1e-9 else deg
 
+def format_baris_t(label_t, u_deg, tanda_op, delta_deg, t_raw, t_norm):
+    """Menyusun baris LaTeX t1/t2 dengan penyesuaian +360° atau -360° secara eksplisit jika keluar rentang."""
+    if t_raw < -180.0 - 1e-9:
+        return (
+            rf"{label_t} = {u_deg:.4f}^\circ {tanda_op} {delta_deg:.4f}^\circ = {t_raw:+.4f}^\circ "
+            rf"\implies {t_raw:+.4f}^\circ + 360^\circ = \mathbf{{{t_norm:+.4f}^\circ}}"
+        )
+    elif t_raw > 180.0 + 1e-9:
+        return (
+            rf"{label_t} = {u_deg:.4f}^\circ {tanda_op} {delta_deg:.4f}^\circ = {t_raw:+.4f}^\circ "
+            rf"\implies {t_raw:+.4f}^\circ - 360^\circ = \mathbf{{{t_norm:+.4f}^\circ}}"
+        )
+    return rf"{label_t} = {u_deg:.4f}^\circ {tanda_op} {delta_deg:.4f}^\circ = \mathbf{{{t_norm:+.4f}^\circ}}"
+
 def format_jam(jam_desimal):
     jam_desimal = jam_desimal % 24.0
     total_detik = int(round(jam_desimal * 3600))
@@ -636,8 +650,11 @@ with tab_rumus:
         "Karena fungsi kosinus bernilai sama untuk sudut positif dan negatif ($\\cos(+\\Delta) = \\cos(-\\Delta)$), maka selisih $(t - u)$ memiliki dua kemungkinan nilai:"
     )
     st.latex(r"\Delta = \arccos\left(\frac{c}{R}\right)")
-    st.latex(r"t_1 = \operatorname{norm}(u + \Delta), \qquad t_2 = \operatorname{norm}(u - \Delta)")
-    st.caption("Catatan: Fungsi norm(·) menormalisasi sudut ke rentang (-180°, +180°] dengan menambah/mengurangi 360° jika keluar dari rentang tersebut.")
+    st.latex(r"t_1 = u + \Delta, \qquad t_2 = u - \Delta")
+    st.caption(
+        "Catatan: Karena satu hari penuh adalah 360° (rentang -180° s.d. +180°), jika hasil t kurang dari -180° tambahkan 360°, "
+        "dan jika lebih dari +180° kurangkan 360°."
+    )
 
     a_sq = hasil_rk["a"] ** 2
     b_sq = hasil_rk["b"] ** 2
@@ -656,8 +673,8 @@ with tab_rumus:
     if abs(hasil_rk["rasio"]) <= 1.0:
         st.markdown(f"- **Syarat Eksistensi Solusi:** Karena $|c/R| = {abs(hasil_rk['rasio']):.6f} \\le 1$, persamaan memiliki solusi riil.")
         st.latex(rf"\Delta = \arccos({hasil_rk['rasio']:+.6f}) = \mathbf{{{hasil_rk['delta_deg']:.4f}^\circ}}")
-        st.latex(rf"t_1 = {hasil_rk['u_deg']:.4f}^\circ + {hasil_rk['delta_deg']:.4f}^\circ = {hasil_rk['t1_raw']:+.4f}^\circ \implies \mathbf{{{hasil_rk['t1_norm']:+.4f}^\circ}}")
-        st.latex(rf"t_2 = {hasil_rk['u_deg']:.4f}^\circ - {hasil_rk['delta_deg']:.4f}^\circ = {hasil_rk['t2_raw']:+.4f}^\circ \implies \mathbf{{{hasil_rk['t2_norm']:+.4f}^\circ}}")
+        st.latex(format_baris_t("t_1", hasil_rk["u_deg"], "+", hasil_rk["delta_deg"], hasil_rk["t1_raw"], hasil_rk["t1_norm"]))
+        st.latex(format_baris_t("t_2", hasil_rk["u_deg"], "-", hasil_rk["delta_deg"], hasil_rk["t2_raw"], hasil_rk["t2_norm"]))
 
         st.divider()
 
