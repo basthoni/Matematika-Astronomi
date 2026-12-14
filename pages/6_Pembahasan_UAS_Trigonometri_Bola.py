@@ -205,9 +205,9 @@ data1 = hitung_soal_1(x_digit, y_digit)
 data2 = hitung_soal_2(x_digit, y_digit)
 
 st.info(
-    f"**NIM Akhir `...{x_digit}{y_digit}` → $x = {x_digit}$, $y = {y_digit}$**  |  "
-    f"**Soal 1:** $a = {data1['a_deg']:.0f}^\\circ$, $b = {data1['b_deg']:.0f}^\\circ$, $C = {data1['C_deg']:.0f}^\\circ$  |  "
-    f"**Soal 2:** $L = {data2['L_deg']:+.2f}^\\circ$, $B = {data2['B_deg']:.2f}^\\circ\\text{{ BT}}$"
+    f"**NIM Akhir `...{x_digit}{y_digit}` → $x = {x_digit}$, $y = {y_digit}$**\n\n"
+    f"- **Soal 1:** $a = {data1['a_deg']:.0f}^\\circ$, $b = {data1['b_deg']:.0f}^\\circ$, $C = {data1['C_deg']:.0f}^\\circ$\n\n"
+    f"- **Soal 2:** $L = {data2['L_deg']:+.2f}^\\circ$, $B = {data2['B_deg']:.2f}^\\circ\\text{{ BT}}$"
 )
 
 # ==========================================
@@ -222,14 +222,14 @@ tab1, tab2, tab_rekap = st.tabs([
 with tab1:
     st.header("Soal 1: Geometri Segitiga Bola Sembarang (Bobot 50%)")
     st.markdown(
-        "Diketahui sebuah segitiga bola sembarang $ABC$ pada permukaan bola satuan dengan panjang busur dua sisi dan besar sudut apitnya:\n"
+        "Diketahui sebuah segitiga bola sembarang $ABC$ pada permukaan bola satuan dengan panjang busur dua sisi dan besar sudut apitnya:\n\n"
         f"- $a = (45 + 2x)^\\circ = \\mathbf{{{data1['a_deg']:.0f}^\\circ}}$\n"
         f"- $b = (40 + 2y)^\\circ = \\mathbf{{{data1['b_deg']:.0f}^\\circ}}$\n"
         f"- $C = (60 + x + y)^\\circ = \\mathbf{{{data1['C_deg']:.0f}^\\circ}}$\n\n"
-        "**a.** Tuliskan nilai $a$, $b$, dan $C$ sesuai NIM Anda, lalu gambarlah geometri segitiga bola $ABC$ tersebut pada permukaan bola satuan lengkap dengan busur lingkaran besar sisi $a, b, c$ dan titik sudut $A, B, C$!\n"
-        "**b.** Hitung panjang busur sisi ketiga $c$ menggunakan aturan yang sesuai pada segitiga bola!\n"
-        "**c.** Hitung besar sudut $A$ dan sudut $B$!\n"
-        "**d.** Hitung ekses sferis (kelebihan sudut bola) $E = (A + B + C) - 180^\\circ$ pada segitiga bola tersebut, lalu jelaskan secara singkat mengapa jumlah ketiga sudut dalam segitiga bola selalu lebih besar dari $180^\\circ$!"
+        "- **a.** Tuliskan nilai $a$, $b$, dan $C$ sesuai NIM Anda, lalu gambarlah geometri segitiga bola $ABC$ tersebut pada permukaan bola satuan lengkap dengan busur lingkaran besar sisi $a, b, c$ dan titik sudut $A, B, C$!\n\n"
+        "- **b.** Hitung panjang busur sisi ketiga $c$ menggunakan aturan yang sesuai pada segitiga bola!\n\n"
+        "- **c.** Hitung besar sudut $A$ dan sudut $B$!\n\n"
+        "- **d.** Hitung ekses sferis (kelebihan sudut bola) $E = (A + B + C) - 180^\\circ$ pada segitiga bola tersebut, lalu jelaskan secara singkat mengapa jumlah ketiga sudut dalam segitiga bola selalu lebih besar dari $180^\\circ$!"
     )
 
     if tampilkan_kunci:
@@ -262,22 +262,22 @@ with tab1:
             st.latex(
                 rf"E = ({data1['A_deg']:.4f}^\circ + {data1['B_deg']:.4f}^\circ + {data1['C_deg']:.0f}^\circ) - 180^\circ = \mathbf{{{data1['E_deg']:.4f}^\circ}}"
             )
-            st.write(
-                "Segitiga bola dibentuk oleh tiga busur lingkaran besar pada permukaan bola yang melengkung cembung ke luar. "
-                "Kelengkungan positif permukaan bola membuat sisi-sisi segitiga melebar sehingga jumlah ketiga sudut dalamnya selalu lebih besar dari $180^\circ$."
+            st.markdown(
+                "Segitiga bola dibentuk oleh tiga busur lingkaran besar pada permukaan bola yang melengkung cembung ke luar.\n\n"
+                "Kelengkungan positif permukaan bola membuat sisi-sisi segitiga melebar sehingga jumlah ketiga sudut dalamnya selalu lebih besar dari $180^\\circ$."
             )
 
 with tab2:
     st.header("Soal 2: Geometri Bola, Penurunan Rumus Tangen, & Perbandingan 3 Aturan Azimut Kiblat (Bobot 50%)")
     st.markdown(
-        f"Diketahui koordinat Ka'bah adalah $L_K = {LK_DEG:.4f}^\\circ\\text{{ LU}}$ ($21^\\circ 25' 21''\\text{{ LU}}$) dan $B_K = {BK_DEG:.4f}^\\circ\\text{{ BT}}$ ($39^\\circ 49' 34''\\text{{ BT}}$). "
-        f"Untuk NIM akhir `...{x_digit}{y_digit}`, koordinat pengamat $Z$ adalah:\n"
+        f"Diketahui koordinat Ka'bah adalah $L_K = {LK_DEG:.4f}^\\circ\\text{{ LU}}$ ($21^\\circ 25' 21''\\text{{ LU}}$) dan $B_K = {BK_DEG:.4f}^\\circ\\text{{ BT}}$ ($39^\\circ 49' 34''\\text{{ BT}}$).\n\n"
+        f"Untuk NIM akhir `...{x_digit}{y_digit}`, koordinat pengamat $Z$ adalah:\n\n"
         f"- $L = (-10,0 + 1,5x)^\\circ = \\mathbf{{{data2['L_deg']:+.2f}^\\circ}}$\n"
         f"- $B = (96,0 + 4,5y)^\\circ\\text{{ BT}} = \\mathbf{{{data2['B_deg']:.2f}^\\circ\\text{{ BT}}}}$\n\n"
-        "**a.** Tuliskan nilai koordinat pengamat $(L, B)$ sesuai NIM Anda, lalu gambarlah geometri bola terestrial ($P - Z - K$) lengkap dengan Ekuator ($0^\\circ$), Kutub Utara ($P$), $Z$, $K$, busur $PZ$, $PK$, $ZK = d_Q$, sudut kutub $\\Delta B = B_K - B$, dan Azimut Kiblat $A_Q$!\n"
-        "**b.** Lakukan proses penurunan (*development*) langkah demi langkah dari segitiga bola $PZK$ (menggunakan Aturan Sinus dan Aturan Lima Unsur / Kosinus–Sinus pada segitiga bola) untuk membuktikan rumus praktis tangen Azimut Kiblat ($\\tan A_Q$)!\n"
-        "**c.** Hitung nilai Azimut Kiblat ($A_Q$) dalam skala kompas $0^\\circ\\text{–}360^\\circ$ untuk koordinat Anda menggunakan **Aturan Sinus**, **Aturan Kosinus**, dan **Aturan Tangen**!\n"
-        "**d.** Jelaskan perbandingan hasil dan karakteristik ketiga aturan tersebut ($\\sin$, $\\cos$, dan $\\tan$) dalam penentuan kuadran sudut ($0^\\circ\\text{–}360^\\circ$) serta efisiensi tahapan perhitungannya!"
+        "- **a.** Tuliskan nilai koordinat pengamat $(L, B)$ sesuai NIM Anda, lalu gambarlah geometri bola terestrial ($P - Z - K$) lengkap dengan Ekuator ($0^\\circ$), Kutub Utara ($P$), $Z$, $K$, busur $PZ$, $PK$, $ZK = d_Q$, sudut kutub $\\Delta B = B_K - B$, dan Azimut Kiblat $A_Q$!\n\n"
+        "- **b.** Lakukan proses penurunan (*development*) langkah demi langkah dari segitiga bola $PZK$ (menggunakan Aturan Sinus dan Aturan Lima Unsur / Kosinus–Sinus pada segitiga bola) untuk membuktikan rumus praktis tangen Azimut Kiblat ($\\tan A_Q$)!\n\n"
+        "- **c.** Hitung nilai Azimut Kiblat ($A_Q$) dalam skala kompas $0^\\circ\\text{–}360^\\circ$ untuk koordinat Anda menggunakan **Aturan Sinus**, **Aturan Kosinus**, dan **Aturan Tangen**!\n\n"
+        "- **d.** Jelaskan perbandingan hasil dan karakteristik ketiga aturan tersebut ($\\sin$, $\\cos$, dan $\\tan$) dalam penentuan kuadran sudut ($0^\\circ\\text{–}360^\\circ$) serta efisiensi tahapan perhitungannya!"
     )
 
     if tampilkan_kunci:
