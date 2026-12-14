@@ -67,7 +67,7 @@ def hitung_soal_2(x: int, y: int):
 
     L_rad, B_rad, LK_rad, BK_rad, dB_rad = map(math.radians, (L_deg, B_deg, LK_DEG, BK_DEG, dB_deg))
 
-    # Jarak busur kiblat d_Q
+    # Jarak busur kiblat d_Q (sisi KZ)
     dq_s1 = math.sin(L_rad) * math.sin(LK_rad)
     dq_s2 = math.cos(L_rad) * math.cos(LK_rad) * math.cos(dB_rad)
     cos_dQ = float(np.clip(dq_s1 + dq_s2, -1.0, 1.0))
@@ -115,7 +115,6 @@ def plot_segitiga_abc(s1_data):
     ys = np.outer(np.sin(u), np.sin(v))
     zs = np.outer(np.ones_like(u), np.cos(v))
 
-    # Tempatkan C di depan, A di kiri bawah, B di atas
     C_pt = np.array([0.25, -0.35, 0.90])
     C_pt /= np.linalg.norm(C_pt)
     A_pt = np.array([-0.55, -0.65, 0.52])
@@ -156,7 +155,6 @@ def plot_pzk(s2_data):
     theta = np.linspace(0, 2 * np.pi, 100)
     P_pt = np.array([0.0, 0.0, 1.0])
 
-    # Konversi koordinat geografis ke vektor bola visual (z = sin(lat))
     lat_k = math.radians(LK_DEG)
     lon_k = math.radians(BK_DEG - 96.0) * 0.6
     K_pt = np.array([math.cos(lat_k) * math.cos(lon_k), math.cos(lat_k) * math.sin(lon_k), math.sin(lat_k)])
@@ -275,7 +273,7 @@ with tab2:
         f"- $L = (-10,0 + 1,5x)^\\circ = \\mathbf{{{data2['L_deg']:+.2f}^\\circ}}$\n"
         f"- $B = (96,0 + 4,5y)^\\circ\\text{{ BT}} = \\mathbf{{{data2['B_deg']:.2f}^\\circ\\text{{ BT}}}}$\n\n"
         "- **a.** Tuliskan nilai koordinat pengamat $(L, B)$ sesuai NIM Anda, lalu gambarlah geometri bola terestrial ($P - Z - K$) lengkap dengan Ekuator ($0^\\circ$), Kutub Utara ($P$), $Z$, $K$, busur $PZ$, $PK$, $ZK = d_Q$, sudut kutub $\\Delta B = B_K - B$, dan Azimut Kiblat $A_Q$!\n\n"
-        "- **b.** Lakukan proses penurunan (*development*) langkah demi langkah dari segitiga bola $PZK$ (menggunakan Aturan Sinus dan Aturan Lima Unsur / Kosinus–Sinus pada segitiga bola) untuk membuktikan rumus praktis tangen Azimut Kiblat ($\\tan A_Q$)!\n\n"
+        "- **b.** Lakukan proses penurunan (*development*) langkah demi langkah dari segitiga bola $PZK$ (menggunakan Aturan Sinus dan Aturan Kosinus / Lima Unsur pada segitiga bola) untuk membuktikan rumus praktis tangen Azimut Kiblat ($\\tan A_Q$)!\n\n"
         "- **c.** Hitung nilai Azimut Kiblat ($A_Q$) dalam skala kompas $0^\\circ\\text{–}360^\\circ$ untuk koordinat Anda menggunakan **Aturan Sinus**, **Aturan Kosinus**, dan **Aturan Tangen**!\n\n"
         "- **d.** Jelaskan perbandingan hasil dan karakteristik ketiga aturan tersebut ($\\sin$, $\\cos$, dan $\\tan$) dalam penentuan kuadran sudut ($0^\\circ\\text{–}360^\\circ$) serta efisiensi tahapan perhitungannya!"
     )
@@ -283,17 +281,31 @@ with tab2:
     if tampilkan_kunci:
         st.divider()
         st.subheader("Pembahasan Soal 2")
-        p_g2, p_d2 = st.columns([1, 1.25])
+        p_g2, p_d2 = st.columns([1, 1.3])
         with p_g2:
             st.plotly_chart(plot_pzk(data2), use_container_width=True)
-            st.caption("Acuan gambar geometri bola terestrial $P - Z - K$ lengkap dengan busur $PZ = 90^\\circ - L$, $PK = 90^\\circ - L_K$, dan $ZK = d_Q$.")
+            st.caption("Acuan gambar geometri bola terestrial $P - Z - K$ lengkap dengan busur $PZ = 90^\\circ - L$, $PK = 90^\\circ - L_K$, dan $ZK = d_Q$ (atau $KZ$).")
         with p_d2:
-            st.markdown("**b. Penurunan (*Development*) Rumus Tangen Azimut Kiblat:**")
-            st.latex(r"\frac{\sin A_Q}{\sin(90^\circ - L_K)} = \frac{\sin(\Delta B)}{\sin d_Q} \implies \sin d_Q \sin A_Q = \cos L_K \sin(\Delta B) \quad \text{...(1)}")
-            st.latex(r"\sin d_Q \cos A_Q = \cos(90^\circ - L_K)\sin(90^\circ - L) - \sin(90^\circ - L_K)\cos(90^\circ - L)\cos(\Delta B)")
-            st.latex(r"\sin d_Q \cos A_Q = \sin L_K \cos L - \cos L_K \sin L \cos(\Delta B) \quad \text{...(2)}")
-            st.latex(r"\tan A_Q = \frac{\sin d_Q \sin A_Q}{\sin d_Q \cos A_Q} = \frac{\cos L_K \sin(\Delta B)}{\cos L \sin L_K - \sin L \cos L_K \cos(\Delta B)}")
-            st.latex(r"\tan A_Q = \mathbf{\frac{\sin(\Delta B)}{\cos L \tan L_K - \sin L \cos(\Delta B)}} \quad \text{(Terbukti)}")
+            st.markdown("**b. Penurunan (*Development*) Lengkap Rumus Tangen Azimut Kiblat:**")
+            st.markdown("1. **Aturan Kosinus Sisi untuk busur $KZ$** (dengan $PK = 90^\\circ - L_K$, $PZ = 90^\\circ - L$, dan sudut kutub $P = \\Delta B$):")
+            st.latex(r"\cos KZ = \cos PK\cos PZ + \sin PK\sin PZ\cos P \implies \cos KZ = \sin L_K\sin L + \cos L_K\cos L\cos P")
+
+            st.markdown("2. **Aturan Kosinus Sisi untuk busur $PK$** (dengan sudut azimut di pengamat $Z = A_Q$):")
+            st.latex(r"\cos PK = \cos KZ\cos PZ + \sin KZ\sin PZ\cos Z \implies \sin L_K = \cos KZ\sin L + \sin KZ\cos L\cos Z")
+            st.latex(r"\sin L_K - \cos KZ\sin L = \sin KZ\cos L\cos Z \quad \text{...(Persamaan 3)}")
+
+            st.markdown("3. **Substitusikan $\\cos KZ$ ke Persamaan (3)** dan gunakan identitas $\\sin^2 L + \\cos^2 L = 1 \\implies 1 - \\sin^2 L = \\cos^2 L$:")
+            st.latex(r"\sin L_K - (\sin L_K\sin L + \cos L_K\cos L\cos P)\sin L = \sin KZ\cos L\cos Z")
+            st.latex(r"\sin L_K(1 - \sin^2 L) - \cos L_K\sin L\cos L\cos P = \sin KZ\cos L\cos Z")
+            st.latex(r"\sin L_K\cos^2 L - \cos L_K\sin L\cos L\cos P = \sin KZ\cos L\cos Z")
+            st.markdown("Bagi kedua ruas dengan $\\cos L$ ($\\cos L \\ne 0$):")
+            st.latex(r"\sin L_K\cos L - \cos L_K\sin L\cos P = \sin KZ\cos Z \quad \text{...(Persamaan 4)}")
+
+            st.markdown("4. **Aturan Sinus pada $\\triangle PZK$** lalu bagi dengan Persamaan (4):")
+            st.latex(r"\frac{\sin Z}{\sin PK} = \frac{\sin P}{\sin KZ} \implies \sin Z\sin KZ = \sin P\cos L_K \quad \text{...(Persamaan 5)}")
+            st.latex(r"\tan Z = \frac{\sin Z\sin KZ}{\sin KZ\cos Z} = \frac{\sin P\cos L_K}{\sin L_K\cos L - \cos L_K\sin L\cos P}")
+            st.markdown("Bagi pembilang dan penyebut dengan $\\cos L_K$ ($\\cos L_K \\ne 0$):")
+            st.latex(r"\tan Z = \mathbf{\frac{\sin P}{\tan L_K\cos L - \sin L\cos P}} \quad \text{(Terbukti)}")
 
         st.markdown("**c. Perhitungan Numerik Menggunakan Ketiga Aturan:**")
         st.latex(rf"\Delta B = {BK_DEG:.4f}^\circ - ({data2['B_deg']:.2f}^\circ) = \mathbf{{{data2['dB_deg']:+.4f}^\circ}}")
@@ -318,7 +330,7 @@ with tab2:
             st.latex(rf"\frac{{Y}}{{X}} = \frac{{{data2['Y']:+.6f}}}{{{data2['X']:+.6f}}}")
             st.latex(rf"A_Q = {data2['AQ_tan_raw']:+.4f}^\circ + 360^\circ = \mathbf{{{data2['AQ_tan']:.4f}^\circ}}")
 
-        st.markdown("**d. Perbandingan Ketiga Aturan ($\sin$, $\cos$, dan $\tan$):**")
+        st.markdown("**d. Perbandingan Ketiga Aturan ($\\sin$, $\\cos$, dan $\\tan$):**")
         df_comp = pd.DataFrame([
             {"Aspek": "Efisiensi Tahapan", "Aturan Sinus": "Wajib cari d_Q dulu (2 tahap)", "Aturan Kosinus": "Wajib cari d_Q dulu (2 tahap)", "Aturan Tangen": "Langsung 1 tahap tanpa d_Q"},
             {"Aspek": "Penentuan Kuadran (0°–360°)", "Aturan Sinus": "Ambigu (arcsin hanya -90° s.d. +90°)", "Aturan Kosinus": "Perlu cek tanda ΔB (arccos hanya 0°–180°)", "Aturan Tangen": "Unik penuh 0°–360° lewat tanda Y & X"},
